@@ -1,0 +1,37 @@
+ONE MORE FLOOR guard eyes: 4 inputs, 2 outputs, 14 two-input NAND gates, 0 latches
+Inputs : in0=c (in a guard's vision cone), in1=n (within earshot), in2=q (sneaking), in3=g (carrying diamonds)
+Outputs: out0=g14 (1 = suspicious), out1=g4 (1 = spotted)
+A NAND with both inputs on the same wire is a NOT.
+
+ 1. g1   = NAND(g, g)
+ 2. g2   = NAND(q, g1)
+ 3. g3   = NAND(c, g2)
+ 4. g4   = NAND(g3, g3)
+ 5. g5   = NAND(c, c)
+ 6. g6   = NAND(q, q)
+ 7. g7   = NAND(c, n)
+ 8. g8   = NAND(g7, g7)
+ 9. g9   = NAND(g2, g2)
+10. g10  = NAND(g8, g9)
+11. g11  = NAND(g5, n)
+12. g12  = NAND(g11, g11)
+13. g13  = NAND(g12, g6)
+14. g14  = NAND(g10, g13)
+
+Truth table:
+cone=0 near=0 sneak=0 diamonds=0 -> unseen
+cone=1 near=0 sneak=0 diamonds=0 -> SPOTTED
+cone=0 near=1 sneak=0 diamonds=0 -> suspicious
+cone=1 near=1 sneak=0 diamonds=0 -> SPOTTED
+cone=0 near=0 sneak=1 diamonds=0 -> unseen
+cone=1 near=0 sneak=1 diamonds=0 -> unseen
+cone=0 near=1 sneak=1 diamonds=0 -> unseen
+cone=1 near=1 sneak=1 diamonds=0 -> suspicious
+cone=0 near=0 sneak=0 diamonds=1 -> unseen
+cone=1 near=0 sneak=0 diamonds=1 -> SPOTTED
+cone=0 near=1 sneak=0 diamonds=1 -> suspicious
+cone=1 near=1 sneak=0 diamonds=1 -> SPOTTED
+cone=0 near=0 sneak=1 diamonds=1 -> unseen
+cone=1 near=0 sneak=1 diamonds=1 -> SPOTTED
+cone=0 near=1 sneak=1 diamonds=1 -> unseen
+cone=1 near=1 sneak=1 diamonds=1 -> SPOTTED

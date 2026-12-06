@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#ffffff">
+<title>Season 1 rules</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Big+Shoulders+Display:wght@700;900&family=Archivo:wght@400;600&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --ink:#000; --paper:#fff; --cobalt:#1d2bff; --grey:#6b6b6b; --rule:#e2e2e2;
+    --display:"Big Shoulders Display","Arial Narrow",Impact,sans-serif;
+    --body:"Archivo",system-ui,-apple-system,"Segoe UI",sans-serif;
+  }
+  *{box-sizing:border-box;margin:0;min-width:0}
+  body{background:var(--paper);color:var(--ink);font:400 16px/1.55 var(--body)}
+  main{max-width:720px;margin:0 auto;padding:18px 16px 40px}
+  a{color:inherit;font-weight:600}
+  :focus-visible{outline:3px solid var(--cobalt);outline-offset:3px}
+  .top{display:flex;align-items:baseline;justify-content:space-between;gap:12px;padding-bottom:12px;border-bottom:2px solid var(--ink)}
+  .top span{font:900 22px/1 var(--display)}
+  h1{font:900 clamp(52px,14vw,92px)/1 var(--display);margin-top:20px}
+  .lede{color:var(--grey);margin-top:6px;max-width:58ch}
+  .circuits{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;margin-top:22px}
+  .c{border:2px solid var(--ink);padding:16px}
+  .c.w{border-color:var(--cobalt)}
+  .c h2{font:900 34px/1 var(--display)}
+  .c.w h2{color:var(--cobalt)}
+  .c dl{display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 12px;margin-top:12px;font-size:14px}
+  .c dt{color:var(--grey)}
+  .c dd{font-weight:600;overflow-wrap:anywhere}
+  .c dd.todo{color:var(--grey);font-weight:400}
+  .c .x{display:inline-block;margin-top:12px;font-size:14px}
+  h3{font:900 30px/1 var(--display);margin-top:28px;padding-top:14px;border-top:2px solid var(--ink)}
+  ul{padding-left:1.1em;margin-top:10px;display:grid;gap:8px;max-width:62ch}
+  .how p{margin-top:10px;max-width:62ch}
+  @media(max-width:560px){.circuits{grid-template-columns:minmax(0,1fr)}}
+</style>
+</head>
+<body>
+<main>
+  <header class="top"><a href="index.html">Arena</a><span id="tag">Season 1</span></header>
+
+  <h1 id="title">Season 1</h1>
+  <p class="lede" id="lede">One circuit per game, all taped out on X Layer. Each season's rules are circuits taped out on X Layer. Nobody can change them mid-season, and anyone can check any result with a free call.</p>
+
+  <section class="circuits" id="circuits"></section>
+
+  <h3>Patch notes</h3>
+  <ul id="notes"></ul>
+
+  <h3>How seasons work</h3>
+  <div class="how">
+    <p>A new season ships a new rules circuit. The old one stays on X Layer for good, so every past match can still be checked against the rules it was played under.</p>
+    <p>Every game sends each round, exchange or hit to the season's circuit and applies exactly what comes back. Open the referee panel in any game to see the raw input and output of every call.</p>
+  </div>
+</main>
+
+<script src="season.js"></script>
+<script>
+{
+  const S = window.SEASON || { number: 1, clash: {}, warden: {}, notes: [] };
+  const $ = id => document.getElementById(id);
+  $("tag").textContent = `Season ${S.number}`;
+  $("title").textContent = `Season ${S.number}${S.name ? ": " + S.name : ""}`;
+  document.title = `Season ${S.number} rules`;
+
+  const card = (key, label, cls, desc) => {
+    const c = S[key] || {};
+    const el = document.createElement("article"); el.className = "c" + cls;
+    const h = document.createElement("h2"); h.textContent = label;
+    const p = document.createElement("p"); p.textContent = desc; p.style.cssText = "font-size:14px;color:var(--grey);margin-top:6px";
+    const dl = document.createElement("dl");
+    const rows = [
+      ["Processor", c.cpu || "Not taped out yet", !c.cpu],
+      ["Circuit ID", c.cpu ? String(c.id) : "—", !c.cpu],
+      ["Size", `${c.gates ?? "?"} NAND gates, ${c.inputs ?? "?"} in / ${c.outputs ?? "?"} out`, false],
+      ["Status", c.cpu ? "Live on X Layer" : "Running locally", !c.cpu],
+    ];
+    rows.forEach(([k, v, todo]) => {
+      const dt = document.createElement("dt"); dt.textContent = k;
+      const dd = document.createElement("dd"); dd.textContent = v; if (todo) dd.className = "todo";
+      dl.append(dt, dd);
+    });
+    el.append(h, p, dl);
+    if (c.cpu) { const a = document.createElement("a"); a.className = "x"; a.href = `https://www.oklink.com/xlayer/address/${encodeURIComponent(c.cpu)}`; a.textContent = "View processor on OKLink"; el.append(a); }
+    return el;
+  };
+  $("circuits").append(
+    card("clash", "CLASH rules chip", "", "Referees each CLASH round: two moves in, damage to each side out."),
+    card("warden", "WARDEN judge", " w", "Judges each WARDEN hit: attack, defender state and facing in; damage and stagger out."),
+    card("floor", "One More Floor eyes", "", "Decides what a guard notices: vision cone, earshot, sneaking and diamonds in; suspicious or spotted out."),
+  );
+  (S.notes || []).forEach(n => { const li = document.createElement("li"); li.textContent = n; $("notes").appendChild(li); });
+}
+</script>
+</body>
+</html>

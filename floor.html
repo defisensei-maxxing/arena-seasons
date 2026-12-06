@@ -1,0 +1,540 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
+<meta name="theme-color" content="#ffffff">
+<title>One More Floor</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Big+Shoulders+Display:wght@700;900&family=Archivo:wght@400;600&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --ink:#000; --paper:#fff; --cobalt:#1d2bff; --grey:#6b6b6b; --rule:#e2e2e2;
+    --display:"Big Shoulders Display","Arial Narrow",Impact,sans-serif;
+    --body:"Archivo",system-ui,-apple-system,"Segoe UI",sans-serif;
+  }
+  *{box-sizing:border-box;margin:0;min-width:0}
+  body{background:var(--paper);color:var(--ink);font:400 16px/1.45 var(--body);min-height:100dvh}
+  main{max-width:980px;margin:0 auto;padding:16px 16px 36px}
+  button{font:inherit;color:inherit;cursor:pointer}
+  :focus-visible{outline:3px solid var(--cobalt);outline-offset:3px}
+  .top{display:flex;align-items:baseline;justify-content:space-between;gap:12px;border-bottom:2px solid var(--ink);padding-bottom:10px}
+  .logo{font:900 clamp(36px,7vw,56px)/1 var(--display)}
+  .tag{font-size:14px;color:var(--grey);margin-top:4px}
+  .ref{font-size:13px;color:var(--grey);text-align:right}
+  .ref b{color:var(--ink);font-weight:600}
+  #mode.on b{color:var(--cobalt)}
+  .back{display:block;color:var(--ink);font-weight:600;margin-bottom:2px}
+
+  .layout{display:grid;grid-template-columns:minmax(0,1fr) 260px;gap:14px;margin-top:14px;align-items:start}
+  .game{border:2px solid var(--ink)}
+  .hud{display:grid;grid-template-columns:1fr auto auto;gap:16px;align-items:end;padding:10px 12px;border-bottom:2px solid var(--ink)}
+  .hud small{display:block;font:600 11px/1.2 var(--body);color:var(--grey)}
+  .hud b{font:900 28px/1 var(--display)}
+  .hud .risk b{color:var(--cobalt)}
+  .alert{height:8px;background:var(--rule);position:relative}
+  .alert i{position:absolute;inset:0 auto 0 0;background:var(--cobalt);width:0;transition:width .1s}
+  .stage{position:relative;overflow:hidden;background:#f4f4f4;touch-action:none;user-select:none;-webkit-user-select:none}
+  canvas{display:block;width:100%;height:auto}
+  .toast{position:absolute;left:50%;top:10px;transform:translateX(-50%);background:var(--ink);color:var(--paper);padding:8px 14px;font-size:14px;font-weight:600;width:max-content;max-width:calc(100% - 20px);text-align:center;pointer-events:none;transition:opacity .3s;opacity:0}
+  .stage{container-type:inline-size}
+  .over{position:absolute;inset:0;background:rgba(255,255,255,.95);display:flex;flex-direction:column;justify-content:safe center;padding:clamp(12px,3.5cqw,20px);z-index:3;overflow-y:auto}
+  .over[hidden]{display:none}
+  .over .big{font:900 clamp(28px,8.5cqw,64px)/1 var(--display);max-width:14ch}
+  .over .big.cob{color:var(--cobalt)}
+  .over p{margin-top:clamp(6px,1.6cqw,10px);font-size:clamp(13px,2.6cqw,15px);color:var(--grey);max-width:44ch}
+  .over ul{margin-top:clamp(6px,1.6cqw,10px);padding-left:1.1em;font-size:clamp(12px,2.4cqw,14px);display:grid;gap:clamp(2px,.6cqw,4px);max-width:52ch}
+  .over .row{display:flex;gap:10px;margin-top:clamp(10px,2.6cqw,16px);flex-wrap:wrap}
+  .over .cta{min-height:clamp(44px,8.5cqw,56px);font-size:clamp(18px,3.7cqw,22px);padding:0 clamp(14px,3.5cqw,22px)}
+  /* small stage (phones, mid-width windows): drop the bullet list so the start buttons stay in view */
+  @container (max-width: 620px){ .over ul{display:none} }
+  @container (max-width: 460px){ .over .row{flex-wrap:nowrap;gap:8px} .over .row .cta{flex:1 1 0;padding:0 8px;min-height:46px;font-size:clamp(16px,4.6cqw,20px)} .over .big{font-size:clamp(26px,8cqw,40px)} }
+  .cta{min-height:56px;padding:0 22px;border:0;background:var(--ink);color:var(--paper);font:900 22px/1 var(--display)}
+  .cta.cob{background:var(--cobalt)}
+  .cta.ghost{background:transparent;color:var(--ink);border:2px solid var(--ink)}
+  .bar2{display:flex;justify-content:space-between;gap:10px;align-items:center;padding:8px 12px;border-top:2px solid var(--ink);font-size:13px;color:var(--grey)}
+  .bar2 .btns{display:flex;gap:8px}
+  .bar2 button{border:2px solid var(--ink);background:var(--paper);padding:6px 10px;font-weight:600;font-size:13px}
+  .bar2 button.on{background:var(--ink);color:var(--paper)}
+
+  .bag{border:2px solid var(--ink);padding:12px}
+  .bag h2{font:900 24px/1 var(--display);display:flex;justify-content:space-between;align-items:baseline}
+  .bag h2 span{font:600 13px/1 var(--body);color:var(--grey)}
+  .bag .sub{font-size:13px;color:var(--grey);margin-top:2px}
+  .item{display:grid;grid-template-columns:34px 1fr auto;gap:10px;align-items:center;padding:10px 0;border-bottom:1px solid var(--rule)}
+  .item b{font-weight:600;font-size:14px;display:block}
+  .item small{font-size:12px;color:var(--grey)}
+  .item .n{font:900 24px/1 var(--display)}
+  .ico{width:30px;height:30px;display:flex;align-items:center;justify-content:center}
+  .ico .gold{width:22px;height:10px;background:var(--ink)}
+  .ico .dia{width:14px;height:14px;background:var(--cobalt);transform:rotate(45deg)}
+  .ico .coin{width:16px;height:16px;border-radius:50%;border:3px solid var(--ink)}
+  .speed{margin-top:12px;font-size:12px;color:var(--grey)}
+  .speed .m{height:8px;background:var(--rule);margin:4px 0;position:relative}
+  .speed .m i{position:absolute;inset:0 auto 0 0;background:var(--ink)}
+  .drop{margin-top:10px;width:100%;min-height:44px;border:2px solid var(--ink);background:var(--paper);font-weight:600}
+  .best{margin-top:14px;padding-top:10px;border-top:2px solid var(--ink)}
+  .best small{font-size:12px;color:var(--grey)}
+  .best b{display:block;font:900 34px/1 var(--display);color:var(--cobalt)}
+
+  .pad{display:none;grid-template-columns:repeat(3,52px) 1fr 1fr;grid-template-rows:repeat(2,54px);gap:8px;margin-top:10px}
+  .pad button{border:2px solid var(--ink);background:var(--paper);font:900 19px/1 var(--display);-webkit-tap-highlight-color:transparent}
+  .pad button.on{background:var(--ink);color:var(--paper)}
+  .pad .up{grid-column:2;grid-row:1}.pad .lf{grid-column:1;grid-row:2}.pad .dn{grid-column:2;grid-row:2}.pad .rt{grid-column:3;grid-row:2}
+  .pad .sn{grid-column:4;grid-row:1/3}.pad .us{grid-column:5;grid-row:1}.pad .dr{grid-column:5;grid-row:2}
+  .log{margin-top:12px;font-size:13px;padding:0;max-height:160px;overflow:auto}
+  .log:empty{display:none}
+  .log li{display:grid;grid-template-columns:1fr auto;gap:8px;padding:6px 0;border-bottom:1px solid var(--rule);list-style:none}
+  .log .ok{color:var(--cobalt);font-weight:600}
+  .log .n{color:var(--grey)}
+  .proof{margin-top:16px;border-top:2px solid var(--ink)}
+  .proof summary{list-style:none;padding:10px 0;font-weight:600;display:flex;justify-content:space-between}
+  .proof summary::-webkit-details-marker{display:none}
+  .proof summary::after{content:"+";font:900 22px/1 var(--display)}
+  .proof[open] summary::after{content:"−"}
+  .proof pre{white-space:pre-wrap;word-break:break-all;font:13px/1.5 ui-monospace,Menlo,Consolas,monospace;color:var(--grey)}
+  .smoke{margin:12px 0;min-height:52px;width:100%;background:var(--ink);color:var(--paper);border:0;font-weight:600}
+  @media(max-width:760px){.layout{grid-template-columns:minmax(0,1fr)}.pad{display:grid}.bar2 .btns{display:none}}
+  @media(hover:none){.pad{display:grid}.bar2 .btns{display:none}}
+  @media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<main>
+  <header class="top">
+    <div><h1 class="logo">One More Floor</h1><div class="tag">A little greed goes a long way. The loot gets better. The way out gets harder.</div></div>
+    <div class="ref"><a class="back" href="index.html">Arena</a><span id="mode">Guards' eyes: <b>…</b></span></div>
+  </header>
+
+  <div class="layout">
+    <section>
+      <div class="game">
+        <div class="hud">
+          <div><small>You are on</small><b id="floorLbl">Floor 01</b></div>
+          <div class="risk"><small>At risk</small><b id="riskLbl">0</b></div>
+          <div><small>Banked</small><b id="bankLbl">0</b></div>
+        </div>
+        <div class="alert" title="How close the guards are to catching you"><i id="alertBar"></i></div>
+        <div class="stage" id="stage">
+          <canvas id="cv" width="600" height="440" aria-label="Tower floor"></canvas>
+          <div class="toast" id="toast"></div>
+          <div class="over" id="over"></div>
+        </div>
+        <div class="bar2"><span id="floorName">The Gilded Tower</span><span class="btns"><button id="sneakBtn">Sneak · Space</button><button id="useBtn">Exit / stairs · E</button></span></div>
+      </div>
+      <div class="pad" id="pad">
+        <button class="up" data-k="up" aria-label="Up">▲</button>
+        <button class="lf" data-k="left" aria-label="Left">◀</button>
+        <button class="dn" data-k="down" aria-label="Down">▼</button>
+        <button class="rt" data-k="right" aria-label="Right">▶</button>
+        <button class="sn" data-k="sneak">Sneak</button>
+        <button class="us" data-k="use">Use</button>
+        <button class="dr" data-k="drop">Drop</button>
+      </div>
+      <section class="ctrl" aria-label="Keyboard controls">
+        <h2>Controls</h2>
+        <dl>
+          <dt><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> or arrows</dt><dd>Move</dd>
+          <dt>Hold <kbd>Space</kbd></dt><dd>Sneak: half speed, guards can't hear your steps</dd>
+          <dt><kbd>E</kbd></dt><dd>Use: open a chest, escape through the black hatch, or climb the blue stairs</dd>
+          <dt><kbd>Q</kbd></dt><dd>Drop the last treasure you picked up</dd>
+        </dl>
+      </section>
+    </section>
+
+    <aside class="bag">
+      <h2>Getaway bag <span id="bagCount">0 / 12</span></h2>
+      <div class="sub">Every good thing has a catch.</div>
+      <div class="item"><div class="ico"><i class="gold"></i></div><div><b>Gold bars</b><small>Rich. And ridiculously heavy.</small></div><span class="n" id="nGold">0</span></div>
+      <div class="item"><div class="ico"><i class="dia"></i></div><div><b>Diamonds</b><small>Shiny enough to give you away.</small></div><span class="n" id="nDia">0</span></div>
+      <div class="item"><div class="ico"><i class="coin"></i></div><div><b>Coin purses</b><small>Loose change. Loud footsteps.</small></div><span class="n" id="nCoin">0</span></div>
+      <div class="speed">Move speed <b id="spdN">100%</b><div class="m"><i id="spdBar" style="width:100%"></i></div><span id="spdNote">Travel light. For now.</span></div>
+      <button class="drop" id="dropBtn">Drop last treasure · Q</button>
+      <div class="best"><small>Your best escape</small><b id="bestLbl">0</b><small>A clean getaway is priceless.</small></div>
+    </aside>
+  </div>
+
+  <ol class="log" id="log"></ol>
+
+  <details class="proof">
+    <summary>Check the guards' eyes on X Layer</summary>
+    <pre id="proof"></pre>
+    <button class="smoke" id="smoke">Smoke test: call a public circuit</button>
+    <pre id="smokeOut"></pre>
+  </details>
+</main>
+
+<script src="season.js"></script>
+<script src="arena.js"></script>
+<script>Arena.track("ONE MORE FLOOR")</script>
+<script type="module">
+// ethers loads only if available; LOCAL mode works without it
+let ethers = null;
+try { ({ ethers } = await import("https://cdn.jsdelivr.net/npm/ethers@6.13.4/+esm")); } catch (e) { console.warn("ethers unavailable, local mode only", e); }
+const toHex = u => "0x" + [...u].map(x => x.toString(16).padStart(2, "0")).join("");
+const fromHex = h => new Uint8Array(h.slice(2).match(/../g).map(x => parseInt(x, 16)));
+
+// ======================= CONFIG =======================
+const CONFIG = {
+  CPU: window.SEASON?.floor?.cpu || "",
+  CIRCUIT_ID: window.SEASON?.floor?.id || 0,
+  RPCS: ["https://rpc.xlayer.tech", "https://xlayerrpc.okx.com"],
+  BAG: 12,
+  SMOKE: { cpu: "0x839bdD6fa7A66416A609A735e11DE5411B98574e", id: 1 },
+};
+// ======================================================
+
+// 14-gate guard-eyes circuit. Inputs: c in cone, n within earshot, q sneaking, g carrying diamonds. Outputs: suspicious, spotted.
+const NETLIST = {"gates":[["g1","g","g"],["g2","q","g1"],["g3","c","g2"],["g4","g3","g3"],["g5","c","c"],["g6","q","q"],["g7","c","n"],["g8","g7","g7"],["g9","g2","g2"],["g10","g8","g9"],["g11","g5","n"],["g12","g11","g11"],["g13","g12","g6"],["g14","g10","g13"]],"outs":["g14","g4"]};
+const MAPS = [{"name":"Service floor","map":["###############","#..$.#....$..S#","#.$..#.C......#","#....#....#.$.#","#.C..#.$..#...#","#....X....#.$.#","#.$.......#...#","#....#..$.X..C#","#.$..#....#...#","#HP..#.$..#.$.#","###############"],"patrols":[[[7,1],[9,1],[9,6],[7,6]],[[12,8],[12,2]],[[1,6],[4,6]]]},{"name":"Gallery","map":["###############","#.$...#...$..S#","#.###.#.###...#","#.$C....$.#.$.#","#.###X###.#.###","#...$.....X.$.#","###.#.###.###.#","#$..#..$C.....#","#.#####.###.#.#","#HP..$....$...#","###############"],"patrols":[[[3,5],[9,5]],[[11,1],[11,3],[13,3]],[[3,9],[13,9]]]},{"name":"Upper vault","map":["###############","#S..$...#..$..#","#.##.##.#.##..#","#.$#.$#...#$..#","#..#..X.C.#...#","#X.#.$#####.$.#","#..........X..#","#.$##.#.##.##.#","#..C..#.$...$.#","#HP...#....$..#","###############"],"patrols":[[[1,6],[13,6]],[[11,1],[13,1],[13,4]],[[7,8],[12,8]]]}];
+const ABI = [
+  "function circuitInfo(uint256) view returns (uint32 nIn, uint32 nOut, uint32 nState, uint32 gateCount)",
+  "function eval(uint256,bytes) view returns (bytes)",
+];
+const $ = id => document.getElementById(id);
+const onChain = !!CONFIG.CPU;
+let contract = null;
+
+// ---------- the circuit ----------
+const pack = (c, n, q, g) => (c ? 1 : 0) | (n ? 2 : 0) | (q ? 4 : 0) | (g ? 8 : 0);
+function localEval(x) {
+  const v = { c: x & 1, n: (x >> 1) & 1, q: (x >> 2) & 1, g: (x >> 3) & 1 };
+  for (const [nm, a, b] of NETLIST.gates) v[nm] = 1 - (v[a] & v[b]);
+  return v[NETLIST.outs[0]] | (v[NETLIST.outs[1]] << 1);
+}
+// The circuit is pure, so each of its 16 possible inputs is asked once and the answer is reused.
+const answers = new Map(), asking = new Map();
+function eyes(x) {
+  if (answers.has(x)) return answers.get(x);
+  if (!onChain) { const r = { byte: localEval(x), src: "local" }; answers.set(x, r); logAnswer(x, r); return r; }
+  if (!asking.has(x)) {
+    asking.set(x, contract.eval(CONFIG.CIRCUIT_ID, toHex(new Uint8Array([x])))
+      .then(out => { const r = { byte: fromHex(out)[0], src: "chain" }; answers.set(x, r); logAnswer(x, r); })
+      .catch(e => { console.error(e); asking.delete(x); }));
+  }
+  return null; // answer on its way; guards hold their judgement until X Layer replies
+}
+function logAnswer(x, r) {
+  const li = document.createElement("li");
+  const lvl = ["unseen", "suspicious", "spotted", "spotted"][r.byte & 3];
+  li.innerHTML = `<span>${x & 1 ? "in a cone" : "out of sight"}, ${x & 2 ? "within earshot" : "out of earshot"}, ${x & 4 ? "sneaking" : "walking"}, ${x & 8 ? "carrying diamonds" : "no diamonds"} = <b>${lvl}</b></span><span class="${r.src === "chain" ? "ok" : "n"}">${r.src === "chain" ? "eval ✓" : "local"}</span>`;
+  $("log").prepend(li);
+  $("proof").textContent = proofText() + `\n\nAnswers learned so far: ${answers.size} of 16. Latest: eval(${CONFIG.CIRCUIT_ID}, 0x${x.toString(16).padStart(2, "0")}) → 0x${r.byte.toString(16).padStart(2, "0")}`;
+}
+async function provider() {
+  if (!ethers) throw new Error("Chain library could not load");
+  for (const url of CONFIG.RPCS) {
+    try { const p = new ethers.JsonRpcProvider(url, 196, { staticNetwork: true }); await p.getBlockNumber(); return p; }
+    catch (e) { console.warn("RPC failed", url); }
+  }
+  throw new Error("No X Layer RPC reachable");
+}
+
+// ---------- seeded randomness (today's tower is the same for everyone) ----------
+function rng(seed) { let s = seed >>> 0; return () => { s = (s + 0x6D2B79F5) >>> 0; let t = s; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
+const today = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
+const hash = s => { let h = 2166136261; for (const ch of s) h = Math.imul(h ^ ch.charCodeAt(0), 16777619); return h >>> 0; };
+
+// ---------- world ----------
+const TS = 40, COLS = 15, ROWS = 11, W = COLS * TS, H = ROWS * TS;
+const cv = $("cv"), ctx = cv.getContext("2d");
+(function fit() { const d = Math.min(devicePixelRatio || 1, 2); cv.width = W * d; cv.height = H * d; ctx.setTransform(d, 0, 0, d, 0, 0); })();
+const VALUE = { gold: 3, dia: 5, coin: 1 };
+let run, F, P, keys = { up: 0, down: 0, left: 0, right: 0, sneak: 0 }, playing = false, last = 0, toastT = 0, checkT = 0;
+
+function newRun(daily) {
+  run = { seed: daily ? hash("omf-" + today()) : (Math.random() * 2 ** 32) >>> 0, daily, floor: 0, bag: [], banked: 0, spotted: 0 };
+  $("log").innerHTML = ""; for (const [x, r] of answers) logAnswer(x, r);
+  loadFloor(1);
+}
+function loadFloor(n) {
+  run.floor = n;
+  const T = MAPS[(n - 1) % MAPS.length], R = rng(run.seed + n * 7919);
+  const grid = T.map.map(r => r.split(""));
+  const loot = [], chests = [], plates = [];
+  let start, hatch, stairs;
+  grid.forEach((row, y) => row.forEach((c, x) => {
+    if (c === "P") start = { x: x + 0.5, y: y + 0.5 };
+    if (c === "H") hatch = { x, y };
+    if (c === "S") stairs = { x, y };
+    if (c === "X") plates.push({ x, y, phase: R() * 2 });
+    if (c === "C") chests.push({ x, y, open: false });
+    if (c === "$") {
+      const r = R(), deeper = Math.min(0.25, (n - 1) * 0.05);
+      loot.push({ x, y, kind: r < 0.38 - deeper ? "coin" : r < 0.72 ? "gold" : "dia" });
+    }
+  }));
+  const nGuards = Math.min(T.patrols.length, n);
+  const guards = T.patrols.slice(0, nGuards).map((wp, i) => ({ wp, i: 0, dir: 1, x: wp[0][0] + 0.5, y: wp[0][1] + 0.5, a: 0, hold: 0, speed: 1.4 + n * 0.1, look: null }));
+  F = { T, grid, loot, chests, plates, hatch, stairs, guards, mult: 1 + (n - 1) * 0.35, alert: 0 };
+  P = { x: start.x, y: start.y, face: 0 };
+  $("floorLbl").textContent = `Floor ${String(n).padStart(2, "0")}`;
+  $("floorName").textContent = `${T.name} · ${nGuards} guard${nGuards > 1 ? "s" : ""}`;
+  updateBag();
+  toast(n === 1 ? "Collect treasure. Black hatch = escape. Blue stairs = climb." : `Floor ${n}. Better loot, more eyes. No banking until you escape.`);
+}
+const wall = (x, y) => { const c = F.grid[Math.floor(y)]?.[Math.floor(x)]; return !c || c === "#"; };
+function blockedAt(x, y, r = 0.28) { return wall(x - r, y - r) || wall(x + r, y - r) || wall(x - r, y + r) || wall(x + r, y + r) || F.chests.some(c => !c.open && Math.abs(x - c.x - 0.5) < 0.5 + r - 0.15 && Math.abs(y - c.y - 0.5) < 0.5 + r - 0.15); }
+function lineClear(ax, ay, bx, by) {
+  const d = Math.hypot(bx - ax, by - ay), steps = Math.ceil(d * 5);
+  for (let i = 1; i < steps; i++) { const t = i / steps; if (wall(ax + (bx - ax) * t, ay + (by - ay) * t)) return false; }
+  return true;
+}
+
+// ---------- bag ----------
+const count = k => run.bag.filter(b => b === k).length;
+const atRisk = () => Math.round(run.bag.reduce((s, k) => s + VALUE[k], 0) * 10 * F.mult);
+const speedMul = () => Math.max(0.4, 1 - 0.08 * count("gold"));
+function updateBag() {
+  $("bagCount").textContent = `${run.bag.length} / ${CONFIG.BAG}`;
+  $("nGold").textContent = count("gold"); $("nDia").textContent = count("dia"); $("nCoin").textContent = count("coin");
+  const sp = Math.round(speedMul() * 100);
+  $("spdN").textContent = sp + "%"; $("spdBar").style.width = sp + "%";
+  $("spdNote").textContent = sp === 100 ? "Travel light. For now." : sp > 70 ? "Getting heavy." : "Gold is slowing you right down.";
+  $("riskLbl").textContent = `${atRisk()}`; $("bankLbl").textContent = `${run.banked}`;
+  $("bestLbl").textContent = `${best()}`;
+}
+function best() { try { return Number(localStorage.getItem("omf.best") || 0); } catch { return 0; } }
+function setBest(v) { try { if (v > best()) localStorage.setItem("omf.best", String(v)); } catch {} }
+function dropLast() { if (!playing || !run.bag.length) return; const k = run.bag.pop(); F.loot.push({ x: Math.floor(P.x), y: Math.floor(P.y), kind: k, dropped: 1.2 }); updateBag(); toast(`Dropped ${k === "dia" ? "a diamond" : k === "gold" ? "a gold bar" : "a coin purse"}.`); }
+
+// ---------- actions ----------
+function use() {
+  if (!playing) return;
+  const near = (o, r = 1.0) => Math.hypot(P.x - (o.x + 0.5), P.y - (o.y + 0.5)) < r;
+  const ch = F.chests.find(c => !c.open && near(c, 1.15));
+  if (ch) {
+    ch.open = true; const R = rng(run.seed + ch.x * 31 + ch.y * 17 + run.floor);
+    let got = 0;
+    for (let i = 0; i < 2; i++) { if (run.bag.length >= CONFIG.BAG) break; const r = R(); run.bag.push(r < 0.3 ? "coin" : r < 0.65 ? "gold" : "dia"); got++; }
+    updateBag(); toast(got ? `Chest opened: ${got} treasure${got > 1 ? "s" : ""}.` : "Your bag is full."); return;
+  }
+  if (near(F.hatch)) return escape();
+  if (near(F.stairs)) { toast("Climbing…"); loadFloor(run.floor + 1); return; }
+  toast("Nothing to use here.");
+}
+function escape() {
+  playing = false;
+  const value = atRisk(); run.banked += value; setBest(run.banked); updateBag();
+  const xp = Math.min(150, Math.max(10, Math.round(run.banked / 4)));
+  if (window.Arena) Arena.award("ONE MORE FLOOR", run.banked > 0 ? "win" : "played", xp, `Escaped floor ${run.floor} with ${run.banked}`);
+  overlay(`<div class="big">Clean getaway</div>
+    <p>You slipped out of floor ${run.floor} with ${run.banked}. ${run.banked >= best() ? "That's your best escape yet." : `Your best is ${best()}.`}</p>
+    <p>${answers.size} of the circuit's 16 answers were used to judge every guard check this run.</p>
+    <div class="row"><button class="cta cob" id="again">One more go</button><button class="cta ghost" id="share">Share</button></div>`);
+  $("again").onclick = () => start(run.daily);
+  $("share").onclick = async () => {
+    const txt = `ONE MORE FLOOR${run.daily ? ` (tower of ${today()})` : ""}: escaped floor ${run.floor} with ${run.banked}. Every guard's eyes are a TapeOut circuit on X Layer${onChain ? ` (#${CONFIG.CIRCUIT_ID} @ ${CONFIG.CPU.slice(0, 8)}…)` : ""}\n${location.origin === "null" ? "" : location.origin + location.pathname}`;
+    try { await navigator.clipboard.writeText(txt); $("share").textContent = "Copied"; } catch { $("share").textContent = "Copy blocked"; }
+  };
+}
+function caught() {
+  playing = false;
+  const lost = atRisk(); run.bag = []; updateBag();
+  if (window.Arena) Arena.award("ONE MORE FLOOR", "loss", 5, `Caught on floor ${run.floor}`);
+  if (navigator.vibrate) navigator.vibrate(220);
+  overlay(`<div class="big cob">Caught</div>
+    <p>A guard got a good look at you on floor ${run.floor}. ${lost ? `${lost} worth of loot, gone. Getting caught costs it all.` : "You hadn't grabbed anything yet."}</p>
+    <div class="row"><button class="cta" id="again">One more go</button></div>`);
+  $("again").onclick = () => start(run.daily);
+}
+
+// ---------- input ----------
+const KEYMAP = { w: "up", arrowup: "up", s: "down", arrowdown: "down", a: "left", arrowleft: "left", d: "right", arrowright: "right", " ": "sneak" };
+addEventListener("keydown", e => {
+  const k = e.key.toLowerCase();
+  if (KEYMAP[k]) { keys[KEYMAP[k]] = 1; if (playing) e.preventDefault(); }
+  if (k === "e") use();
+  if (k === "q") dropLast();
+});
+addEventListener("keyup", e => { const k = KEYMAP[e.key.toLowerCase()]; if (k) keys[k] = 0; });
+document.querySelectorAll("#pad button").forEach(b => {
+  const k = b.dataset.k;
+  if (k === "use") { b.onclick = use; return; }
+  if (k === "drop") { b.onclick = dropLast; return; }
+  b.addEventListener("pointerdown", e => { e.preventDefault(); b.setPointerCapture(e.pointerId); b.classList.add("on"); keys[k] = 1; });
+  const up = () => { b.classList.remove("on"); keys[k] = 0; };
+  b.addEventListener("pointerup", up); b.addEventListener("pointercancel", up); b.addEventListener("lostpointercapture", up);
+});
+$("useBtn").onclick = use; $("dropBtn").onclick = dropLast;
+const sb = $("sneakBtn");
+sb.addEventListener("pointerdown", () => { keys.sneak = 1; sb.classList.add("on"); });
+["pointerup", "pointerleave", "pointercancel"].forEach(ev => sb.addEventListener(ev, () => { keys.sneak = 0; sb.classList.remove("on"); }));
+
+// ---------- loop ----------
+function guardsStep(dt) {
+  for (const g of F.guards) {
+    if (g.hold > 0) { g.hold -= dt; if (g.look) g.a = Math.atan2(g.look.y - g.y, g.look.x - g.x); continue; }
+    const nxt = g.wp[g.i + g.dir], tx = nxt[0] + 0.5, ty = nxt[1] + 0.5;
+    const dx = tx - g.x, dy = ty - g.y, d = Math.hypot(dx, dy);
+    const want = Math.atan2(dy, dx); let da = ((want - g.a + Math.PI * 3) % (Math.PI * 2)) - Math.PI; g.a += Math.max(-6 * dt, Math.min(6 * dt, da));
+    const step = g.speed * dt;
+    if (d <= step) { g.x = tx; g.y = ty; g.i += g.dir; if (g.i === g.wp.length - 1 || g.i === 0) { g.dir *= -1; g.hold = 0.5; g.look = null; } }
+    else { g.x += dx / d * step; g.y += dy / d * step; }
+  }
+}
+function judge(dt) {
+  checkT -= dt; if (checkT > 0) return;
+  checkT = 0.2;
+  const moving = keys.up || keys.down || keys.left || keys.right;
+  const q = !!keys.sneak, g = count("dia") > 0;
+  const earshot = q ? 0 : (moving ? 1.6 + 0.35 * count("coin") : 0.9);
+  let worst = 0, gotAnswer = true;
+  for (const gd of F.guards) {
+    const dx = P.x - gd.x, dy = P.y - gd.y, d = Math.hypot(dx, dy);
+    let ang = Math.abs(((Math.atan2(dy, dx) - gd.a + Math.PI * 3) % (Math.PI * 2)) - Math.PI);
+    const c = d < 4.6 && ang < 0.58 && lineClear(gd.x, gd.y, P.x, P.y);
+    const n = d < earshot;
+    gd.seeing = false;
+    if (!c && !n) continue;
+    const r = eyes(pack(c, n, q, g));
+    if (!r) { gotAnswer = false; continue; }
+    const lvl = (r.byte >> 1) & 1 ? 2 : r.byte & 1 ? 1 : 0;
+    if (lvl) { gd.hold = Math.max(gd.hold, lvl === 2 ? 0.6 : 1.0); gd.look = { x: P.x, y: P.y }; gd.seeing = lvl === 2; }
+    worst = Math.max(worst, lvl);
+  }
+  if (worst === 2) { F.alert += 0.3; if (!F.spotMsg) { toast("You're being spotted!"); F.spotMsg = 1; } }
+  else if (worst === 1) { F.alert += 0.08; }
+  else if (gotAnswer) { F.alert = Math.max(0, F.alert - 0.05); F.spotMsg = 0; }
+  for (const p of F.plates) if (Math.floor(P.x) === p.x && Math.floor(P.y) === p.y && plateLit(p)) { F.alert += 0.45; toast("Pressure plate! Cross when it's dark."); }
+  F.alert = Math.min(1, F.alert);
+  $("alertBar").style.width = (F.alert * 100) + "%";
+  if (F.alert >= 1) caught();
+}
+const plateLit = p => ((performance.now() / 1000 + p.phase) % 2) < 0.8;
+function step(dt) {
+  let mx = (keys.right ? 1 : 0) - (keys.left ? 1 : 0), my = (keys.down ? 1 : 0) - (keys.up ? 1 : 0);
+  if (mx || my) {
+    const l = Math.hypot(mx, my); mx /= l; my /= l;
+    const sp = 3.4 * (keys.sneak ? 0.5 : 1) * speedMul() * dt;
+    if (!blockedAt(P.x + mx * sp, P.y)) P.x += mx * sp;
+    if (!blockedAt(P.x, P.y + my * sp)) P.y += my * sp;
+    P.face = Math.atan2(my, mx);
+  }
+  for (let i = F.loot.length - 1; i >= 0; i--) {
+    const it = F.loot[i];
+    if (it.dropped > 0) { it.dropped -= dt; continue; }
+    if (Math.hypot(P.x - it.x - 0.5, P.y - it.y - 0.5) < 0.55) {
+      if (run.bag.length >= CONFIG.BAG) { if (!F.fullMsg) toast("Bag's full. Drop something with Q."); F.fullMsg = 1; continue; }
+      F.fullMsg = 0; run.bag.push(it.kind); F.loot.splice(i, 1); updateBag();
+    }
+  }
+  guardsStep(dt);
+  judge(dt);
+}
+function frame(now) {
+  const dt = Math.min(0.05, (now - (last || now)) / 1000); last = now;
+  if (playing) step(dt);
+  if (F) draw();
+  toastT -= dt; if (toastT <= 0) $("toast").style.opacity = 0;
+  requestAnimationFrame(frame);
+}
+
+// ---------- drawing ----------
+function draw() {
+  ctx.clearRect(0, 0, W, H);
+  for (let y = 0; y < ROWS; y++) for (let x = 0; x < COLS; x++) {
+    const c = F.grid[y][x];
+    if (c === "#") { ctx.fillStyle = "#000"; ctx.fillRect(x * TS, y * TS, TS, TS); continue; }
+    ctx.fillStyle = (x + y) % 2 ? "#fafafa" : "#f1f1f1"; ctx.fillRect(x * TS, y * TS, TS, TS);
+  }
+  // plates
+  for (const p of F.plates) { const lit = plateLit(p); ctx.fillStyle = lit ? "#1d2bff" : "#d8d8d8"; ctx.fillRect(p.x * TS + 6, p.y * TS + 6, TS - 12, TS - 12); if (!lit) { ctx.strokeStyle = "#1d2bff"; ctx.lineWidth = 2; ctx.strokeRect(p.x * TS + 6, p.y * TS + 6, TS - 12, TS - 12); } }
+  // hatch and stairs
+  const h = F.hatch; ctx.fillStyle = "#000"; ctx.fillRect(h.x * TS + 4, h.y * TS + 4, TS - 8, TS - 8);
+  ctx.strokeStyle = "#fff"; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(h.x * TS + 27, h.y * TS + 13); ctx.lineTo(h.x * TS + 13, h.y * TS + 27); ctx.moveTo(h.x * TS + 13, h.y * TS + 17); ctx.lineTo(h.x * TS + 13, h.y * TS + 27); ctx.lineTo(h.x * TS + 23, h.y * TS + 27); ctx.stroke();
+  const s = F.stairs; ctx.fillStyle = "#1d2bff"; ctx.fillRect(s.x * TS + 4, s.y * TS + 4, TS - 8, TS - 8);
+  ctx.fillStyle = "#fff"; for (let i = 0; i < 4; i++) ctx.fillRect(s.x * TS + 10 + i * 2, s.y * TS + 10 + i * 6, 20 - i * 4, 3);
+  // chests
+  for (const c of F.chests) { ctx.fillStyle = c.open ? "#bdbdbd" : "#000"; ctx.fillRect(c.x * TS + 5, c.y * TS + 10, TS - 10, TS - 18); if (!c.open) { ctx.fillStyle = "#fff"; ctx.fillRect(c.x * TS + TS / 2 - 3, c.y * TS + 18, 6, 6); } }
+  // loot
+  for (const it of F.loot) {
+    const cx = it.x * TS + TS / 2, cy = it.y * TS + TS / 2;
+    if (it.kind === "gold") { ctx.fillStyle = "#000"; ctx.fillRect(cx - 11, cy - 5, 22, 10); ctx.fillStyle = "#555"; ctx.fillRect(cx - 9, cy - 5, 18, 3); }
+    if (it.kind === "dia") { ctx.save(); ctx.translate(cx, cy); ctx.rotate(Math.PI / 4); ctx.fillStyle = "#1d2bff"; ctx.fillRect(-7, -7, 14, 14); ctx.restore(); }
+    if (it.kind === "coin") { ctx.strokeStyle = "#000"; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(cx, cy, 7, 0, Math.PI * 2); ctx.stroke(); }
+  }
+  // vision cones
+  for (const g of F.guards) {
+    ctx.save(); ctx.translate(g.x * TS, g.y * TS);
+    ctx.fillStyle = g.seeing ? "rgba(29,43,255,.42)" : "rgba(29,43,255,.14)";
+    ctx.beginPath(); ctx.moveTo(0, 0); ctx.arc(0, 0, 4.6 * TS, g.a - 0.58, g.a + 0.58); ctx.closePath(); ctx.fill();
+    ctx.restore();
+  }
+  // diamond glow + earshot ring
+  if (count("dia")) { ctx.strokeStyle = "rgba(29,43,255,.5)"; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(P.x * TS, P.y * TS, 16 + Math.sin(performance.now() / 200) * 2, 0, Math.PI * 2); ctx.stroke(); }
+  const moving = keys.up || keys.down || keys.left || keys.right;
+  if (!keys.sneak && moving && playing) { ctx.strokeStyle = "rgba(0,0,0,.18)"; ctx.setLineDash([4, 5]); ctx.beginPath(); ctx.arc(P.x * TS, P.y * TS, (1.6 + 0.35 * count("coin")) * TS, 0, Math.PI * 2); ctx.stroke(); ctx.setLineDash([]); }
+  // guards
+  for (const g of F.guards) {
+    ctx.fillStyle = "#1d2bff"; ctx.fillRect(g.x * TS - 11, g.y * TS - 11, 22, 22);
+    ctx.fillStyle = "#fff"; ctx.fillRect(g.x * TS + Math.cos(g.a) * 6 - 3, g.y * TS + Math.sin(g.a) * 6 - 3, 6, 6);
+    if (g.hold > 0 && g.look) { ctx.fillStyle = "#1d2bff"; ctx.font = "900 22px 'Big Shoulders Display', Impact, sans-serif"; ctx.textAlign = "center"; ctx.fillText(g.seeing ? "!" : "?", g.x * TS, g.y * TS - 16); }
+  }
+  // thief
+  ctx.fillStyle = "#000"; ctx.beginPath(); ctx.arc(P.x * TS, P.y * TS, 11, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = "#fff"; ctx.fillRect(P.x * TS + Math.cos(P.face) * 5 - 2, P.y * TS + Math.sin(P.face) * 5 - 2, 4, 4);
+  if (keys.sneak && playing) { ctx.strokeStyle = "#000"; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(P.x * TS, P.y * TS, 15, 0, Math.PI * 2); ctx.stroke(); }
+  // labels
+  ctx.font = "600 10px Archivo, sans-serif"; ctx.textAlign = "center"; ctx.fillStyle = "#000";
+  ctx.fillText("ESCAPE", h.x * TS + TS / 2, h.y * TS - 3 < 8 ? h.y * TS + TS + 10 : h.y * TS - 3);
+  ctx.fillStyle = "#1d2bff"; ctx.fillText("CLIMB", s.x * TS + TS / 2, s.y * TS + TS + 10);
+}
+
+function toast(t) { const el = $("toast"); el.textContent = t; el.style.opacity = 1; toastT = 2.6; }
+function overlay(html) { const o = $("over"); o.innerHTML = html; o.hidden = !html; }
+function start(daily) { overlay(""); newRun(daily); playing = true; }
+
+function proofText() {
+  return (onChain
+    ? `Each guard check asks the circuit on X Layer (chain 196) with a free view call. The circuit is pure, so each of its 16 inputs is asked once and the answer reused.
+Processor: ${CONFIG.CPU}
+Circuit ID: ${CONFIG.CIRCUIT_ID}
+Explorer: https://www.oklink.com/xlayer/address/${CONFIG.CPU}`
+    : `Local mode: the same 14-gate circuit runs in this browser for every guard check.
+Add your processor address and circuit ID to season.js (floor) to judge on X Layer.`) + `
+Input byte: bit0 in a vision cone, bit1 within earshot, bit2 sneaking, bit3 carrying diamonds
+Output byte: bit0 suspicious, bit1 spotted
+Guards walk a plain patrol script. The circuit only decides what they notice.`;
+}
+
+$("smoke").onclick = async () => {
+  $("smokeOut").textContent = "Calling X Layer…";
+  try {
+    const p = await provider();
+    const c = new ethers.Contract(CONFIG.SMOKE.cpu, ABI, p);
+    const rows = [];
+    for (let x = 0; x < 4; x++) rows.push(`in=${x & 1}${x >> 1} → ${fromHex(await c.eval(CONFIG.SMOKE.id, toHex(new Uint8Array([x]))))[0] & 1}`);
+    $("smokeOut").textContent = `OK. Public circuit #${CONFIG.SMOKE.id} @ ${CONFIG.SMOKE.cpu}\n${rows.join("\n")}\n(XOR expected: 0,1,1,0)`;
+  } catch (e) { $("smokeOut").textContent = "Failed: " + e.message; }
+};
+
+// test hook: only with ?debug in the address
+if (new URLSearchParams(location.search).has("debug")) window.__omf = { get run() { return run; }, get F() { return F; }, get P() { return P; }, get playing() { return playing; }, setP(x, y) { P.x = x; P.y = y; }, use, dropLast, loadFloor, keys };
+(async () => {
+  const modeEl = $("mode");
+  modeEl.innerHTML = onChain ? "Guards' eyes: <b>connecting…</b>" : "Guards' eyes: <b>local</b>";
+  $("proof").textContent = proofText();
+  run = { seed: hash("omf-" + today()), daily: true, floor: 1, bag: [], banked: 0 };
+  loadFloor(1); updateBag();
+  requestAnimationFrame(frame);
+  if (onChain) {
+    try {
+      const prov = await provider();
+      contract = new ethers.Contract(CONFIG.CPU, ABI, prov);
+      const info = await contract.circuitInfo(CONFIG.CIRCUIT_ID);
+      if (Number(info.nIn) !== 4 || Number(info.nOut) !== 2) throw new Error(`circuit has ${info.nIn} in / ${info.nOut} out, expected 4/2`);
+      modeEl.className = "on"; modeEl.innerHTML = `Guards' eyes: <b>X Layer #${CONFIG.CIRCUIT_ID}</b>`;
+    } catch (e) { modeEl.innerHTML = `Guards' eyes: <b>offline</b><br>${e.message}`; console.error(e); overlay(`<div class="big">Eyes offline</div><p>${e.message}. Check season.js, or clear floor.cpu to play locally.</p>`); return; }
+  }
+  overlay(`<div class="big">Take the loot. Know when to leave.</div>
+    <p>Gold weighs you down. Diamonds give you away. Coins make a racket. Getting caught costs it all.</p>
+    <ul><li>Walk over loot to grab it. Your bag holds 12.</li><li>Stay out of the blue vision cones. Hold Space to sneak.</li><li>Blue plates pulse. Cross when they're grey.</li><li>Black hatch: press E to escape and bank everything. Blue stairs: press E to climb. No banking.</li></ul>
+    <div class="row"><button class="cta cob" id="daily">Play today's tower</button><button class="cta ghost" id="rand">Random tower</button></div>`);
+  $("daily").onclick = () => start(true);
+  $("rand").onclick = () => start(false);
+})();
+</script>
+</body>
+</html>

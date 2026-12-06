@@ -1,0 +1,612 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#ffffff">
+<title>CLASH blind duel</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Big+Shoulders+Display:wght@700;900&family=Archivo:wght@400;600&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --ink:#000; --paper:#fff; --cobalt:#1d2bff; --grey:#6b6b6b; --rule:#e2e2e2;
+    --display:"Big Shoulders Display","Arial Narrow",Impact,sans-serif;
+    --body:"Archivo",system-ui,-apple-system,"Segoe UI",sans-serif;
+  }
+  *{box-sizing:border-box;margin:0}
+  html{-webkit-text-size-adjust:100%}
+  body{background:var(--paper);color:var(--ink);font:400 16px/1.45 var(--body);min-height:100dvh}
+  main{max-width:520px;margin:0 auto;padding:16px 16px calc(32px + env(safe-area-inset-bottom))}
+  button{font:inherit;color:inherit;cursor:pointer}
+  :focus-visible{outline:3px solid var(--cobalt);outline-offset:3px}
+  .stage.t1 :focus-visible,.stage.t2 :focus-visible{outline-color:var(--paper)}
+
+  /* top bar */
+  .top{display:flex;align-items:baseline;justify-content:space-between;gap:12px}
+  .logo{font:900 44px/0.9 var(--display);letter-spacing:-0.01em}
+  .ref{font-size:13px;color:var(--grey);text-align:right}
+  .ref b{color:var(--ink);font-weight:600}
+  .ref.on b,#mode.on b{color:var(--cobalt)}
+  .back{display:block;color:var(--ink);font-weight:600;margin-bottom:2px}
+
+  .how{margin-top:12px;border-top:2px solid var(--ink);border-bottom:2px solid var(--ink)}
+  .how summary{list-style:none;padding:10px 0;font-weight:600;display:flex;justify-content:space-between}
+  .how summary::-webkit-details-marker{display:none}
+  .how summary::after{content:"+";font:900 22px/1 var(--display)}
+  .how[open] summary::after{content:"−"}
+  .how ul{list-style:none;padding:0 0 12px;display:grid;gap:6px;font-size:15px}
+  .how li span{font-weight:600}
+
+  /* fighters */
+  .fighters{display:grid;grid-template-columns:1fr auto 1fr;align-items:end;gap:12px;margin:20px 0 14px}
+  .f{display:grid;gap:6px}
+  .f.p2{text-align:right}
+  .f .name{font:900 34px/0.9 var(--display)}
+  .f.p2 .name{color:var(--cobalt)}
+  .bar{display:flex;gap:4px}
+  .f.p2 .bar{flex-direction:row-reverse}
+  .seg{height:16px;flex:1;background:var(--ink);transition:background .2s}
+  .f.p2 .seg{background:var(--cobalt)}
+  .seg.gone{background:var(--rule)!important}
+  .round{font:700 15px/1 var(--display);color:var(--grey);padding-bottom:2px}
+  .f.hit{animation:shake .45s}
+  @keyframes shake{0%,100%{transform:none}20%{transform:translateX(-7px)}40%{transform:translateX(6px)}60%{transform:translateX(-4px)}80%{transform:translateX(2px)}}
+
+  /* stage: flips colour with the active player */
+  .stage{min-height:420px;padding:22px 18px 18px;display:flex;flex-direction:column;transition:background .25s,color .25s}
+  .stage.t1{background:var(--ink);color:var(--paper)}
+  .stage.t2{background:var(--cobalt);color:var(--paper)}
+  .stage.neutral{background:var(--paper);color:var(--ink);border:2px solid var(--ink)}
+  .who{font:900 clamp(64px,22vw,104px)/1 var(--display);letter-spacing:-0.02em;padding-bottom:4px}
+  .sub{margin-top:12px;font-size:15px;opacity:.75}
+  .moves{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:auto;padding-top:22px}
+  .mv{min-height:112px;padding:14px;text-align:left;background:transparent;border:2px solid currentColor;display:flex;flex-direction:column;justify-content:space-between;transition:background .12s,color .12s}
+  .mv strong{font:900 30px/0.9 var(--display);text-transform:none}
+  .mv small{font-size:13px;opacity:.8}
+  .mv{position:relative}
+  .mv .hk{position:absolute;top:10px;right:10px;border-color:currentColor;background:transparent;color:inherit}
+  @media (hover:none){.mv .hk{display:none}}
+  .stage.t1 .mv:hover,.stage.t1 .mv:active{background:var(--paper);color:var(--ink)}
+  .stage.t2 .mv:hover,.stage.t2 .mv:active{background:var(--paper);color:var(--cobalt)}
+  .cta{margin-top:auto;min-height:64px;width:100%;border:0;font:900 26px/1 var(--display);letter-spacing:.01em}
+  .stage.t1 .cta,.stage.t2 .cta{background:var(--paper);color:var(--ink)}
+  .stage.neutral .cta{background:var(--ink);color:var(--paper)}
+  .row{display:flex;gap:10px;margin-top:auto}
+  .row .cta{margin-top:0}
+  .cta.ghost{background:transparent!important;color:inherit!important;border:2px solid currentColor}
+
+  /* reveal */
+  .clash{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:8px;margin-top:6px}
+  .side{display:grid;gap:4px}
+  .side.r{text-align:right}
+  .side .mvname{font:900 clamp(28px,9vw,48px)/0.9 var(--display);overflow-wrap:anywhere}
+  .side.l .mvname{color:var(--ink)}
+  .side.r .mvname{color:var(--cobalt)}
+  .side .tag{font-size:13px;color:var(--grey)}
+  .vs{font:700 18px/1 var(--display);color:var(--grey)}
+  .dmg{display:grid;grid-template-columns:1fr 1fr;margin-top:22px;border-top:2px solid var(--ink)}
+  .dmg div{padding-top:10px}
+  .dmg div+div{text-align:right}
+  .num{font:900 clamp(72px,24vw,120px)/0.85 var(--display)}
+  .num.zero{color:var(--rule)}
+  .dmg div+div .num{color:var(--cobalt)}
+  .dmg div+div .num.zero{color:var(--rule)}
+  .num.pop{animation:pop .5s cubic-bezier(.2,1.6,.4,1)}
+  @keyframes pop{0%{transform:scale(.3);opacity:0}100%{transform:none;opacity:1}}
+  .dmg small{font-size:13px;color:var(--grey)}
+  .verdict{font:900 clamp(48px,16vw,76px)/0.9 var(--display);margin:20px 0 4px}
+  .verdict.p2w{color:var(--cobalt)}
+  .src{font-size:13px;color:var(--grey);margin-top:14px}
+  .src b{color:var(--ink);font-weight:600}
+  .src.on b{color:var(--cobalt)}
+  .err{margin-top:14px;font-weight:600}
+
+  /* log */
+  .log{margin-top:18px;font-size:14px}
+  .log:empty{display:none}
+  .log li{display:grid;grid-template-columns:28px 1fr auto;gap:8px;padding:8px 0;border-bottom:1px solid var(--rule);list-style:none}
+  .log{padding:0}
+  .log .n{color:var(--grey)}
+  .log .ok{color:var(--cobalt);font-weight:600}
+
+  /* referee panel */
+  .proof{margin-top:22px;border-top:2px solid var(--ink)}
+  .proof summary{list-style:none;padding:12px 0;font-weight:600;display:flex;justify-content:space-between}
+  .proof summary::-webkit-details-marker{display:none}
+  .proof summary::after{content:"+";font:900 22px/1 var(--display)}
+  .proof[open] summary::after{content:"−"}
+  .proof pre{white-space:pre-wrap;word-break:break-all;font:13px/1.5 ui-monospace,Menlo,Consolas,monospace;color:var(--grey)}
+  .smoke{margin:12px 0;min-height:52px;width:100%;background:var(--ink);color:var(--paper);border:0;font-weight:600}
+
+  .menu{display:grid;gap:10px;margin-top:auto;padding-top:22px}
+  .menu .cta{margin-top:0}
+  .join{display:grid;grid-template-columns:1fr auto;gap:10px}
+  .join input{min-height:64px;border:2px solid var(--ink);padding:0 14px;font:900 28px/1 var(--display);letter-spacing:.12em;text-transform:uppercase;width:100%;background:var(--paper);color:var(--ink)}
+  .join .cta{width:auto;padding:0 22px}
+  .code{font:900 clamp(64px,19vw,112px)/0.85 var(--display);letter-spacing:.04em;margin:6px 0 10px;overflow-wrap:anywhere}
+  .link{background:none;border:0;padding:14px 0 0;color:inherit;opacity:.7;text-decoration:underline;font-size:14px;align-self:flex-start}
+  @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<main>
+  <header class="top">
+    <h1 class="logo">CLASH</h1>
+    <div class="ref"><a class="back" href="index.html">Arena</a><span id="mode">Referee: <b>…</b></span></div>
+  </header>
+
+  <details class="how">
+    <summary>How to play</summary>
+    <ul>
+      <li>Pick a move in secret, pass the phone, then your rival picks.</li>
+      <li><span>Strike</span> hits anything for 1. Guard blocks it.</li>
+      <li><span>Guard</span> blocks Strike and hits back for 1.</li>
+      <li><span>Feint</span> breaks Guard for 2.</li>
+      <li><span>Charge</span> hits Feint or Charge for 2. Strike and Guard stop it.</li>
+      <li>Five hearts each. First to zero loses.</li>
+      <li>If you both hit zero in the same round, whoever dealt more damage over the whole match wins. Equal damage is a draw.</li>
+    </ul>
+  </details>
+
+  <section class="fighters" aria-label="Health">
+    <div class="f p1" id="f1"><div class="name" id="n1">P1</div><div class="bar" id="hp1"></div></div>
+    <div class="round" id="round">R1</div>
+    <div class="f p2" id="f2"><div class="name" id="n2">P2</div><div class="bar" id="hp2"></div></div>
+  </section>
+
+  <section class="stage" id="stage" aria-live="polite"></section>
+
+  <section class="ctrl" aria-label="Keyboard controls">
+    <h2>Controls</h2>
+    <dl>
+      <dt><kbd>1</kbd><kbd>2</kbd><kbd>3</kbd><kbd>4</kbd></dt><dd>Pick Strike, Guard, Feint or Charge</dd>
+      <dt><kbd>Enter</kbd></dt><dd>Next round, rematch, or hand the phone over</dd>
+      <dt><kbd>Esc</kbd></dt><dd>Back to the menu</dd>
+    </dl>
+  </section>
+
+  <ol class="log" id="log"></ol>
+
+  <details class="proof">
+    <summary>Check the referee on X Layer</summary>
+    <pre id="proof"></pre>
+    <button class="smoke" id="smoke">Smoke test: call a public circuit</button>
+    <pre id="smokeOut"></pre>
+  </details>
+</main>
+
+<script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<script src="season.js"></script>
+<script src="arena.js"></script>
+<script>Arena.track("CLASH")</script>
+<script type="module">
+// ethers loads only if available; LOCAL mode works without it
+let ethers = null;
+try { ({ ethers } = await import("https://cdn.jsdelivr.net/npm/ethers@6.13.4/+esm")); } catch (e) { console.warn("ethers unavailable, local mode only", e); }
+const toHex = u => "0x" + [...u].map(x => x.toString(16).padStart(2, "0")).join("");
+const fromHex = h => new Uint8Array(h.slice(2).match(/../g).map(x => parseInt(x, 16)));
+
+// ======================= CONFIG =======================
+// After your tape-out, paste your processor address and circuit ID here.
+// Leave CPU empty to play in LOCAL mode (same netlist, simulated in the browser).
+const CONFIG = {
+  // Filled from season.js. Leave season.js empty to play in LOCAL mode.
+  CPU: window.SEASON?.clash?.cpu || "",
+  CIRCUIT_ID: window.SEASON?.clash?.id || 0,
+  RPCS: ["https://rpc.xlayer.tech", "https://xlayerrpc.okx.com"],
+  START_HP: 5,
+  // Public circuit for the smoke test (processor #0, circuit #1: a 2-input XOR)
+  SMOKE: { cpu: "0x839bdD6fa7A66416A609A735e11DE5411B98574e", id: 1 },
+  ROOM_PREFIX: "clash-xlayer-room-",
+};
+// ======================================================
+
+const NETLIST = {"gates":[["na0","a0","a0"],["na1","a1","a1"],["nb0","b0","b0"],["nb1","b1","b1"],["P1_m1","a1","nb0"],["P1_m2","na1","na0"],["P1_M","P1_m1","P1_m2"],["P1_lN","nb1","P1_M"],["P1_l","P1_lN","P1_lN"],["P1_q1","a1","b0"],["P1_a","na1","nb0"],["P1_a2","P1_a","P1_a"],["P1_q2","P1_a2","a0"],["P1_I","P1_q1","P1_q2"],["P1_hN","b1","P1_I"],["P1_h","P1_hN","P1_hN"],["P2_m1","b1","na0"],["P2_m2","nb1","nb0"],["P2_M","P2_m1","P2_m2"],["P2_lN","na1","P2_M"],["P2_l","P2_lN","P2_lN"],["P2_q1","b1","a0"],["P2_a","nb1","na0"],["P2_a2","P2_a","P2_a"],["P2_q2","P2_a2","b0"],["P2_I","P2_q1","P2_q2"],["P2_hN","a1","P2_I"],["P2_h","P2_hN","P2_hN"]],"outs":["P1_l","P1_h","P2_l","P2_h"]};
+const MOVES = [
+  { n: "Strike", t: "1 hit" },
+  { n: "Guard",  t: "Blocks Strike" },
+  { n: "Feint",  t: "2 vs Guard" },
+  { n: "Charge", t: "2 hits, risky" },
+];
+// What beats each move (used by the computer's light logic)
+const COUNTER = { 0: [1], 1: [2], 2: [0, 3], 3: [0, 1] };
+const ABI = [
+  "function circuitInfo(uint256) view returns (uint32 nIn, uint32 nOut, uint32 nState, uint32 gateCount)",
+  "function eval(uint256,bytes) view returns (bytes)",
+];
+const $ = id => document.getElementById(id);
+const onChain = !!CONFIG.CPU;
+let contract = null, chainReady = !onChain;
+let mode = null, names = ["P1", "P2"];
+let hp = [CONFIG.START_HP, CONFIG.START_HP], pick = [null, null], round = 0, played = [];
+
+// ---------- circuit ----------
+// Inputs packed lowest bit first: bit0-1 = P1 move, bit2-3 = P2 move
+const encode = (a, b) => toHex(new Uint8Array([a | (b << 2)]));
+// Outputs: bit0-1 = damage to P1, bit2-3 = damage to P2
+const decode = byte => [byte & 3, (byte >> 2) & 3];
+
+function localEval(a, b) {
+  const v = { a0: a & 1, a1: a >> 1, b0: b & 1, b1: b >> 1 };
+  for (const [n, i, j] of NETLIST.gates) v[n] = 1 - (v[i] & v[j]);
+  const o = NETLIST.outs.map(k => v[k]);
+  return o[0] | (o[1] << 1) | (o[2] << 2) | (o[3] << 3);
+}
+
+async function referee(a, b) {
+  if (!onChain) return { byte: localEval(a, b), src: "local" };
+  const out = await contract.eval(CONFIG.CIRCUIT_ID, encode(a, b));
+  return { byte: fromHex(out)[0], src: "chain" };
+}
+
+async function provider() {
+  if (!ethers) throw new Error("Chain library could not load");
+  for (const url of CONFIG.RPCS) {
+    try { const p = new ethers.JsonRpcProvider(url, 196, { staticNetwork: true }); await p.getBlockNumber(); return p; }
+    catch (e) { console.warn("RPC failed", url); }
+  }
+  throw new Error("No X Layer RPC reachable");
+}
+
+// ---------- ui helpers ----------
+function renderHP() {
+  [0, 1].forEach(p => {
+    const left = Math.max(0, hp[p]);
+    $("hp" + (p + 1)).innerHTML = Array.from({ length: CONFIG.START_HP },
+      (_, i) => `<span class="seg${i < left ? "" : " gone"}"></span>`).join("");
+  });
+  $("n1").textContent = names[0]; $("n2").textContent = names[1];
+  $("round").textContent = "R" + (round + 1);
+}
+function hitFx(p) {
+  const el = $("f" + (p + 1));
+  el.classList.remove("hit"); void el.offsetWidth; el.classList.add("hit");
+  if (navigator.vibrate) navigator.vibrate(80);
+}
+function setStage(cls, html) { const s = $("stage"); s.className = "stage " + cls; s.innerHTML = html; }
+const movesHTML = () => `<div class="moves">${MOVES.map((m, i) =>
+  `<button class="mv" data-i="${i}"><strong>${m.n}</strong><small>${m.t}</small><kbd class="hk">${i + 1}</kbd></button>`).join("")}</div>`;
+// Desktop keys: 1-4 pick a move, Enter continues, Esc goes back to the menu
+addEventListener("keydown", e => {
+  if (e.target && (e.target.tagName === "INPUT" || e.target.tagName === "TEXTAREA")) return;
+  const n = "1234".indexOf(e.key);
+  if (n >= 0) { const b = document.querySelectorAll(".mv")[n]; if (b) { e.preventDefault(); b.click(); } return; }
+  if (e.key === "Enter") {
+    if (document.activeElement && document.activeElement.tagName === "BUTTON") return;   // the browser already clicks it
+    const b = $("next") || $("again") || $("go") || $("retry") || $("retryOnline");
+    if (b) { e.preventDefault(); b.click(); }
+  }
+  if (e.key === "Escape") { const b = $("toMenu"); if (b) b.click(); }
+});
+function onPick(fn) { document.querySelectorAll(".mv").forEach(b => b.onclick = () => fn(Number(b.dataset.i))); }
+
+// ---------- home ----------
+function home() {
+  closeOnline();
+  mode = null; names = ["P1", "P2"]; hp = [CONFIG.START_HP, CONFIG.START_HP]; round = 0; played = [];
+  $("log").innerHTML = ""; renderHP();
+  history_replace();
+  setStage("neutral", `
+    <div class="who">Fight</div>
+    <div class="sub">Choose how to play.</div>
+    <div class="menu">
+      <button class="cta" id="mCpu">Play vs computer</button>
+      <button class="cta" id="mOnline">Play online</button>
+      <button class="cta ghost" id="mLocal">Pass the phone</button>
+    </div>`);
+  $("mCpu").onclick = () => { mode = "cpu"; names = ["You", "CPU"]; startMatch(); };
+  $("mLocal").onclick = () => { mode = "local"; names = ["P1", "P2"]; startMatch(); };
+  $("mOnline").onclick = onlineMenu;
+}
+function history_replace() { if (location.search) window.history.replaceState(null, "", location.pathname); }
+
+function startMatch() {
+  hp = [CONFIG.START_HP, CONFIG.START_HP]; round = 0; pick = [null, null]; played = [];
+  $("log").innerHTML = ""; renderHP(); nextTurn();
+}
+function nextTurn() {
+  if (mode === "local") return chooseLocal(0);
+  if (mode === "cpu") return chooseCpu();
+  if (mode === "online") return chooseOnline();
+}
+const menuLink = () => `<button class="link" id="toMenu">Back to menu</button>`;
+function wireMenuLink() { const b = $("toMenu"); if (b) b.onclick = home; }
+
+// ---------- pass the phone ----------
+function chooseLocal(player) {
+  setStage(player === 0 ? "t1" : "t2", `
+    <div class="who">P${player + 1}</div>
+    <div class="sub">${player === 0 ? "P2, look away." : "P1, look away."} Pick your move.</div>
+    ${movesHTML()}${menuLink()}`);
+  wireMenuLink();
+  onPick(m => {
+    pick[player] = m;
+    if (player === 0) {
+      setStage("t2", `<div class="who">P2</div><div class="sub">P1 has locked in. Hand the phone over.</div>
+        <button class="cta" id="go">I'm P2, show my moves</button>`);
+      $("go").onclick = () => chooseLocal(1);
+    } else resolve(pick[0], pick[1]);
+  });
+}
+
+// ---------- vs computer ----------
+function cpuMove() {
+  const last = played.length ? played[played.length - 1].a : null;
+  if (last !== null && Math.random() < 0.4) { const c = COUNTER[last]; return c[Math.floor(Math.random() * c.length)]; }
+  return Math.floor(Math.random() * 4);
+}
+function chooseCpu() {
+  setStage("t1", `<div class="who">You</div><div class="sub">The computer picks after you, without seeing your move.</div>${movesHTML()}${menuLink()}`);
+  wireMenuLink();
+  onPick(m => {
+    const c = cpuMove();
+    setStage("t2", `<div class="who">CPU</div><div class="sub">The computer is picking.</div>`);
+    setTimeout(() => resolve(m, c), 550);
+  });
+}
+
+// ---------- online (commit-reveal over a peer-to-peer link) ----------
+let peer = null, conn = null, me = 0, commits = {}, reveals = {}, mine = {}, resolved = {};
+function closeOnline() {
+  try { conn && conn.close(); } catch {}
+  try { peer && peer.destroy(); } catch {}
+  peer = conn = null; commits = {}; reveals = {}; mine = {}; resolved = {};
+}
+async function sha(r, m, s) {
+  const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(`clash:${r}:${m}:${s}`));
+  return [...new Uint8Array(buf)].map(x => x.toString(16).padStart(2, "0")).join("");
+}
+const randSecret = () => [...crypto.getRandomValues(new Uint8Array(16))].map(x => x.toString(16).padStart(2, "0")).join("");
+const roomCode = () => Array.from({ length: 4 }, () => "ABCDEFGHJKMNPQRSTUVWXYZ"[Math.floor(Math.random() * 23)]).join("");
+
+function onlineMenu() {
+  if (!window.Peer) {
+    setStage("neutral", `<div class="who">Offline</div><div class="err">Online play needs an internet connection. Reload when you're connected.</div>${menuLink()}`);
+    return wireMenuLink();
+  }
+  setStage("neutral", `
+    <div class="who">Online</div>
+    <div class="sub">Each player uses their own device. Moves stay hidden until both are locked in.</div>
+    <div class="menu">
+      <button class="cta" id="create">Create a room</button>
+      <div class="join"><input id="code" maxlength="4" placeholder="Code" autocomplete="off" autocapitalize="characters" aria-label="Room code"><button class="cta ghost" id="join">Join</button></div>
+    </div>${menuLink()}`);
+  $("create").onclick = createRoom;
+  $("join").onclick = () => { const c = $("code").value.trim().toUpperCase(); if (c.length === 4) joinRoom(c); else $("code").focus(); };
+  wireMenuLink();
+}
+
+function createRoom() {
+  closeOnline();
+  const code = roomCode();
+  peer = new Peer(CONFIG.ROOM_PREFIX + code);
+  setStage("neutral", `<div class="who">…</div><div class="sub">Opening a room.</div>${menuLink()}`); wireMenuLink();
+  peer.on("open", () => {
+    const link = `${location.origin === "null" ? "" : location.origin}${location.pathname}?room=${code}`;
+    setStage("neutral", `
+      <div class="sub">Room code</div>
+      <div class="code">${code}</div>
+      <div class="sub">Send the code or the link to your rival. The match starts when they join.</div>
+      <div class="menu"><button class="cta" id="copyLink">Copy invite link</button></div>${menuLink()}`);
+    $("copyLink").onclick = async () => { try { await navigator.clipboard.writeText(link); $("copyLink").textContent = "Copied"; } catch { $("copyLink").textContent = link; } };
+    wireMenuLink();
+  });
+  peer.on("connection", c => { if (conn) { c.close(); return; } conn = c; me = 0; wire(); });
+  peer.on("error", e => {
+    if (e.type === "unavailable-id") return createRoom();
+    onlineError(e);
+  });
+}
+
+function joinRoom(code) {
+  closeOnline();
+  setStage("neutral", `<div class="who">…</div><div class="sub">Joining room ${code}.</div>${menuLink()}`); wireMenuLink();
+  peer = new Peer();
+  peer.on("open", () => { conn = peer.connect(CONFIG.ROOM_PREFIX + code, { reliable: true }); me = 1; wire(); });
+  peer.on("error", e => onlineError(e, code));
+  const mine = peer;
+  setTimeout(() => { if (peer === mine && mode !== "online") onlineError({ type: "peer-unavailable" }, code); }, 12000);
+}
+
+function onlineError(e, code) {
+  console.error(e);
+  const msg = e.type === "peer-unavailable" ? `No open room with code ${code}. Check the code with your rival.` :
+              e.type === "network" || e.type === "server-error" ? "Couldn't reach the matchmaking server. Check your connection and try again." :
+              `Connection problem: ${e.type || e.message}.`;
+  setStage("neutral", `<div class="who">…</div><div class="err">${msg}</div><div class="menu"><button class="cta" id="retryOnline">Try again</button></div>${menuLink()}`);
+  $("retryOnline").onclick = onlineMenu; wireMenuLink();
+}
+
+function wire() {
+  conn.on("open", () => {
+    mode = "online"; names = me === 0 ? ["You", "Rival"] : ["Rival", "You"];
+    commits = {}; reveals = {}; mine = {}; resolved = {};
+    startMatch();
+  });
+  conn.on("data", onMsg);
+  conn.on("close", () => {
+    if (mode !== "online") return;
+    setStage("neutral", `<div class="who">Gone</div><div class="err">Your rival left the match.</div>${menuLink()}`); wireMenuLink();
+    mode = null;
+  });
+}
+const send = d => { try { conn && conn.send(d); } catch (e) { console.error(e); } };
+addEventListener("pagehide", () => { try { conn && conn.close(); } catch {} });
+
+function chooseOnline() {
+  const r = round;
+  setStage(me === 0 ? "t1" : "t2", `
+    <div class="who">You</div>
+    <div class="sub" id="rivalStatus">${commits[r]?.[1 - me] ? "Your rival has locked in." : "Your rival is picking too."} Pick your move.</div>
+    ${movesHTML()}${menuLink()}`);
+  wireMenuLink();
+  onPick(m => commitMove(r, m));
+}
+
+async function commitMove(r, m) {
+  const secret = randSecret();
+  const h = await sha(r, m, secret);
+  (commits[r] ??= {})[me] = h;
+  mine[r] = { m, secret, sent: false };
+  send({ t: "c", r, h });
+  setStage(me === 0 ? "t1" : "t2", `
+    <div class="who">Locked</div>
+    <div class="sub" id="rivalStatus">You picked ${MOVES[m].n}. Only its fingerprint was sent. ${commits[r]?.[1 - me] ? "Revealing…" : "Waiting for your rival."}</div>`);
+  tryReveal(r);
+}
+
+function tryReveal(r) {
+  const c = commits[r];
+  if (!c || !c[0] || !c[1] || !mine[r] || mine[r].sent) return;
+  mine[r].sent = true;
+  send({ t: "r", r, m: mine[r].m, s: mine[r].secret });
+  (reveals[r] ??= {})[me] = mine[r].m;
+  tryResolve(r);
+}
+
+function tryResolve(r) {
+  const v = reveals[r];
+  if (!v || v[0] === undefined || v[1] === undefined || resolved[r] || r !== round) return;
+  resolved[r] = true;
+  resolve(v[0], v[1]);
+}
+
+async function onMsg(d) {
+  if (!d || mode !== "online") return;
+  if (d.t === "c") {
+    (commits[d.r] ??= {})[1 - me] = d.h;
+    const s = $("rivalStatus");
+    if (s && d.r === round && !mine[d.r]) s.textContent = "Your rival has locked in. Pick your move.";
+    tryReveal(d.r);
+  } else if (d.t === "r") {
+    const expected = commits[d.r]?.[1 - me];
+    if (!expected || !Number.isInteger(d.m) || d.m < 0 || d.m > 3 || (await sha(d.r, d.m, d.s)) !== expected) {
+      setStage("neutral", `<div class="who">Foul</div><div class="err">Your rival's revealed move doesn't match the move they locked in. Match stopped.</div>${menuLink()}`);
+      wireMenuLink(); mode = null; return;
+    }
+    (reveals[d.r] ??= {})[1 - me] = d.m;
+    tryResolve(d.r);
+  } else if (d.t === "re") {
+    commits = {}; reveals = {}; mine = {}; resolved = {};
+    startMatch();
+  }
+}
+
+// ---------- resolve a round (all modes) ----------
+async function resolve(a, b) {
+  setStage("neutral", `<div class="who">…</div><div class="sub">${onChain ? "Asking the circuit on X Layer." : "Running the circuit locally."}</div>`);
+  let r;
+  try { r = await referee(a, b); }
+  catch (e) {
+    console.error(e);
+    setStage("neutral", `<div class="who">…</div><div class="err">X Layer didn't answer. Your moves are kept.</div><button class="cta" id="retry">Ask again</button>`);
+    $("retry").onclick = () => resolve(a, b); return;
+  }
+  const [d1, d2] = decode(r.byte);
+  hp[0] -= d1; hp[1] -= d2; round++;
+  played.push({ a, b, d1, d2, src: r.src });
+
+  const li = document.createElement("li");
+  li.innerHTML = `<span class="n">${round}</span><span>${MOVES[a].n} / ${MOVES[b].n} · −${d1} / −${d2}</span><span class="${r.src === "chain" ? "ok" : "n"}">${r.src === "chain" ? "eval ✓" : "local"}</span>`;
+  $("log").prepend(li);
+  $("proof").textContent = proofText() + `\n\nLast call: eval(${CONFIG.CIRCUIT_ID}, ${encode(a, b)}) → 0x${r.byte.toString(16).padStart(2, "0")}  (P1 −${d1}, P2 −${d2})`;
+
+  const over = hp[0] <= 0 || hp[1] <= 0;
+  let winner = over ? (hp[0] <= 0 && hp[1] <= 0 ? 0 : hp[0] <= 0 ? 2 : 1) : null, tiebreak = false;
+  if (winner === 0) {
+    // Tiebreaker: both at 0 this round, so total damage dealt across the match decides
+    const dealt1 = played.reduce((t, h) => t + h.d2, 0), dealt2 = played.reduce((t, h) => t + h.d1, 0);
+    if (dealt1 !== dealt2) { winner = dealt1 > dealt2 ? 1 : 2; tiebreak = true; }
+  }
+  const verdict = winner === 0 ? "Draw" : winner ? (names[winner - 1] === "You" ? "You win" : `${names[winner - 1]} wins`) : "";
+  const tbNote = over && hp[0] <= 0 && hp[1] <= 0
+    ? `<div class="sub" style="opacity:1">Double KO. Damage dealt: ${names[0]} ${played.reduce((t, h) => t + h.d2, 0)}, ${names[1]} ${played.reduce((t, h) => t + h.d1, 0)}.${tiebreak ? "" : " Level, so it's a draw."}</div>` : "";
+
+  setStage("neutral", `
+    <div class="clash">
+      <div class="side l"><span class="tag">${names[0]}</span><span class="mvname">${MOVES[a].n}</span></div>
+      <span class="vs">vs</span>
+      <div class="side r"><span class="tag">${names[1]}</span><span class="mvname">${MOVES[b].n}</span></div>
+    </div>
+    <div class="dmg">
+      <div><div class="num pop${d1 ? "" : " zero"}">−${d1}</div><small>to ${names[0]}</small></div>
+      <div><div class="num pop${d2 ? "" : " zero"}">−${d2}</div><small>to ${names[1]}</small></div>
+    </div>
+    ${over ? `<div class="verdict${winner === 2 ? " p2w" : ""}">${verdict}</div>${tbNote}` : ""}
+    <div class="src${r.src === "chain" ? " on" : ""}">Decided by <b>${r.src === "chain" ? `circuit #${CONFIG.CIRCUIT_ID} on X Layer` : "the same circuit, run locally"}</b></div>
+    ${over
+      ? `<div class="row" style="margin-top:18px"><button class="cta" id="again">Rematch</button><button class="cta ghost" id="share">Share</button></div>`
+      : `<button class="cta" id="next" style="margin-top:18px">Next round</button>`}
+    ${menuLink()}`);
+  wireMenuLink();
+  renderHP();
+  if (d1) hitFx(0);
+  if (d2) hitFx(1);
+
+  if (over && window.Arena) {
+    const you = names.indexOf("You");
+    Arena.award("CLASH", you < 0 ? "played" : winner === 0 ? "draw" : winner - 1 === you ? "win" : "loss");
+  }
+  if (over) {
+    $("again").onclick = () => { if (mode === "online") { send({ t: "re" }); commits = {}; reveals = {}; mine = {}; resolved = {}; } startMatch(); };
+    $("share").onclick = async () => {
+      const vs = mode === "cpu" ? " vs the computer" : mode === "online" ? " online" : "";
+      const txt = `CLASH${vs}: ${verdict} in ${round} rounds\n${played.map(h => `${MOVES[h.a].n[0]}${MOVES[h.b].n[0]}`).join(" ")}\nEvery hit refereed by a TapeOut circuit on X Layer${onChain ? ` (#${CONFIG.CIRCUIT_ID} @ ${CONFIG.CPU.slice(0, 8)}…)` : ""}\n${location.origin === "null" ? "" : location.origin + location.pathname}`;
+      try { await navigator.clipboard.writeText(txt); $("share").textContent = "Copied"; }
+      catch { $("share").textContent = "Copy blocked"; }
+    };
+  } else $("next").onclick = nextTurn;
+}
+
+function proofText() {
+  const base = onChain
+    ? `Every round calls eval() on X Layer (chain 196) as a free view call.
+Processor: ${CONFIG.CPU}
+Circuit ID: ${CONFIG.CIRCUIT_ID}
+Explorer: https://www.oklink.com/xlayer/address/${CONFIG.CPU}
+Input byte: bits 0-1 = P1 move, bits 2-3 = P2 move (Strike 0, Guard 1, Feint 2, Charge 3)
+Output byte: bits 0-1 = damage to P1, bits 2-3 = damage to P2`
+    : `Local mode: the same 28-gate circuit runs in this browser.
+Add your processor address and circuit ID to CONFIG to referee on X Layer.`;
+  return base + `
+
+Online play: each player sends SHA-256(round, move, secret) first. Moves are revealed only after both fingerprints arrive, and each reveal is checked against its fingerprint before the circuit runs. Messages travel peer-to-peer.
+To move it on-chain: post the fingerprints and reveals to a small X Layer contract that checks them and calls eval() itself.`;
+}
+
+$("smoke").onclick = async () => {
+  $("smokeOut").textContent = "Calling X Layer…";
+  try {
+    const p = await provider();
+    const c = new ethers.Contract(CONFIG.SMOKE.cpu, ABI, p);
+    const rows = [];
+    for (let x = 0; x < 4; x++) rows.push(`in=${x & 1}${x >> 1} → ${fromHex(await c.eval(CONFIG.SMOKE.id, toHex(new Uint8Array([x]))))[0] & 1}`);
+    $("smokeOut").textContent = `OK. Public circuit #${CONFIG.SMOKE.id} @ ${CONFIG.SMOKE.cpu}\n${rows.join("\n")}\n(XOR expected: 0,1,1,0)`;
+  } catch (e) { $("smokeOut").textContent = "Failed: " + e.message; }
+};
+
+(async () => {
+  const modeEl = $("mode");
+  modeEl.innerHTML = onChain ? "Referee: <b>connecting…</b>" : "Referee: <b>local</b>";
+  $("proof").textContent = proofText();
+  if (onChain) {
+    try {
+      const prov = await provider();
+      contract = new ethers.Contract(CONFIG.CPU, ABI, prov);
+      const info = await contract.circuitInfo(CONFIG.CIRCUIT_ID);
+      if (Number(info.nIn) !== 4 || Number(info.nOut) !== 4) throw new Error(`circuit has ${info.nIn} in / ${info.nOut} out, expected 4/4`);
+      modeEl.className = "on";
+      modeEl.innerHTML = `Referee: <b>X Layer #${CONFIG.CIRCUIT_ID}</b><br>${info.gateCount} gates`;
+    } catch (e) {
+      modeEl.innerHTML = `Referee: <b>offline</b><br>${e.message}`; console.error(e); return;
+    }
+  }
+  const room = new URLSearchParams(location.search).get("room");
+  if (room && /^[A-Z]{4}$/i.test(room) && window.Peer) joinRoom(room.toUpperCase());
+  else home();
+})();
+</script>
+
+</body>
+</html>

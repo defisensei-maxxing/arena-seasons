@@ -1,0 +1,228 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#ffffff">
+<title>Arena Seasons</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Big+Shoulders+Display:wght@700;900&family=Archivo:wght@400;600&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --ink:#000; --paper:#fff; --cobalt:#1d2bff; --grey:#6b6b6b; --rule:#e2e2e2;
+    --display:"Big Shoulders Display","Arial Narrow",Impact,sans-serif;
+    --body:"Archivo",system-ui,-apple-system,"Segoe UI",sans-serif;
+  }
+  *{box-sizing:border-box;margin:0;min-width:0}
+  body{background:var(--paper);color:var(--ink);font:400 16px/1.5 var(--body)}
+  main{max-width:720px;margin:0 auto;padding:18px 16px 40px}
+  a{color:inherit}
+  :focus-visible{outline:3px solid var(--cobalt);outline-offset:3px}
+
+  .top{display:flex;align-items:baseline;justify-content:space-between;gap:12px;padding-bottom:12px;border-bottom:2px solid var(--ink)}
+  .logo{font:900 clamp(34px,8vw,48px)/1 var(--display)}
+  .season{font-weight:600;text-decoration:none;border:2px solid var(--ink);padding:6px 12px;white-space:nowrap}
+  .season:hover{background:var(--ink);color:var(--paper)}
+
+  .me{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 16px;align-items:end;padding:20px 0 16px;border-bottom:2px solid var(--ink)}
+  .me input{font:600 16px/1.2 var(--body);border:0;border-bottom:2px solid transparent;padding:4px 0;width:100%;max-width:240px;background:transparent;color:var(--ink)}
+  .me input:hover,.me input:focus{border-bottom-color:var(--ink);outline:none}
+  .rank{font:900 clamp(56px,16vw,96px)/1 var(--display);grid-column:1}
+  .xp{grid-column:2;grid-row:1/3;text-align:right;align-self:end}
+  .xp b{display:block;font:900 40px/1 var(--display)}
+  .xp span{font-size:13px;color:var(--grey)}
+  .meter{grid-column:1/-1;height:12px;background:var(--rule);position:relative;margin-top:6px}
+  .meter i{position:absolute;inset:0 auto 0 0;background:var(--cobalt)}
+  .meta{grid-column:1/-1;display:flex;justify-content:space-between;gap:12px;font-size:13px;color:var(--grey)}
+
+  .games{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-top:20px}
+  .game{display:flex;flex-direction:column;justify-content:space-between;min-height:250px;padding:18px;text-decoration:none;border:2px solid var(--ink)}
+  .game.clash{background:var(--ink);color:var(--paper)}
+  .game.warden{background:var(--cobalt);color:var(--paper);border-color:var(--cobalt)}
+  .game h2{font:900 clamp(36px,8vw,52px)/1 var(--display)}
+  .game p{font-size:15px;margin-top:8px;opacity:.85;max-width:30ch}
+  .game .play{display:block;margin-top:18px;background:var(--paper);color:var(--ink);text-align:center;padding:14px;font:900 22px/1 var(--display)}
+  .game:hover .play{outline:3px solid var(--paper);outline-offset:-6px}
+  .game.floor{background:var(--paper);color:var(--ink)}
+  .game.front{background:var(--paper);color:var(--cobalt);border-color:var(--cobalt)}
+  .game.floor .play{background:var(--ink);color:var(--paper)}
+  .game.front .play{background:var(--cobalt);color:var(--paper)}
+  .game.floor:hover .play,.game.front:hover .play{outline-color:var(--paper)}
+
+  .rules{margin-top:20px;border-top:2px solid var(--ink);padding-top:14px;display:flex;justify-content:space-between;gap:12px;align-items:baseline;flex-wrap:wrap}
+  .rules h3{font:900 26px/1 var(--display)}
+  .rules p{font-size:14px;color:var(--grey)}
+  .rules a{font-weight:600}
+
+  .hist{margin-top:18px}
+  .hist h3{font:900 22px/1 var(--display);margin-bottom:6px}
+  .hist ul{list-style:none;padding:0}
+  .hist li{display:grid;grid-template-columns:118px 1fr auto;gap:10px;padding:8px 0;border-bottom:1px solid var(--rule);font-size:14px}
+  .hist .win{color:var(--cobalt);font-weight:600}
+  .hist .empty{color:var(--grey);grid-template-columns:1fr}
+  .board{margin-top:22px;border-top:2px solid var(--ink);padding-top:14px}
+  .board .head{display:flex;justify-content:space-between;align-items:baseline;gap:12px;margin-bottom:6px}
+  .board h3{font:900 26px/1 var(--display)}
+  .board .head span{font-size:13px;color:var(--grey)}
+  .board ol{list-style:none;padding:0}
+  .board li{display:grid;grid-template-columns:34px minmax(0,1fr) auto auto;gap:10px;align-items:baseline;padding:8px 0;border-bottom:1px solid var(--rule);font-size:15px}
+  .board li .pos{font:900 20px/1 var(--display)}
+  .board li .who{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600}
+  .board li .t{font-size:13px;color:var(--grey)}
+  .board li .x{font:900 20px/1 var(--display);text-align:right;min-width:64px}
+  .board li.you{background:var(--cobalt);color:var(--paper);padding-left:8px;padding-right:8px}
+  .board li.you .t{color:var(--paper);opacity:.8}
+  .board li.gap{display:block;text-align:center;color:var(--grey);border:0;padding:2px 0}
+  .board .note{font-size:14px;color:var(--grey);padding:8px 0}
+  .claim{margin-top:18px;background:var(--cobalt);color:var(--paper);padding:18px}
+  .claim h2{font:900 30px/1 var(--display)}
+  .claim p{font-size:14px;margin:6px 0 12px;opacity:.9}
+  .claim form{display:flex;gap:8px}
+  .claim input{flex:1;font:600 18px/1 var(--body);padding:12px;border:0;color:var(--ink);background:var(--paper)}
+  .claim button{font:900 20px/1 var(--display);padding:0 18px;border:2px solid var(--paper);background:var(--ink);color:var(--paper);cursor:pointer}
+  .claim .err{font-size:13px;margin-top:8px;min-height:1em}
+  .namelabel{font-size:12px;color:var(--grey);display:block}
+  .reset{margin-top:14px;background:none;border:0;padding:0;color:var(--grey);text-decoration:underline;font:inherit;font-size:13px;cursor:pointer}
+  .game.floor{grid-column:1/-1;min-height:200px}
+  @media(max-width:560px){.games{grid-template-columns:minmax(0,1fr)}.game{min-height:200px}}
+</style>
+</head>
+<body>
+<main>
+  <header class="top">
+    <h1 class="logo">Arena Seasons</h1>
+    <a class="season" href="season.html" id="seasonLink">Season 1</a>
+  </header>
+
+  <section class="claim" id="claim" hidden aria-label="Choose your name">
+    <h2>Choose your leaderboard name</h2>
+    <p>This is the name other players see next to your XP. No wallet or sign-up needed.</p>
+    <form id="claimForm"><input id="claimName" maxlength="20" placeholder="Your name" autocomplete="off" aria-label="Leaderboard name"><button type="submit">Save</button></form>
+    <div class="err" id="claimErr"></div>
+  </section>
+
+  <section class="me" aria-label="Your profile">
+    <div><label class="namelabel" for="name">Leaderboard name</label><input id="name" maxlength="20" autocomplete="off"></div>
+    <div class="rank" id="rank">Bronze</div>
+    <div class="xp"><b id="xp">0</b><span>XP</span></div>
+    <div class="meter" aria-hidden="true"><i id="bar" style="width:0"></i></div>
+    <div class="meta"><span id="record">0 wins · 0 losses · 0 draws</span><span id="next"></span></div>
+    <div class="meta"><span id="playtime">0m played</span><span>10 XP for every minute you play</span></div>
+  </section>
+
+  <section class="games" aria-label="Games">
+    <a class="game clash" href="clash.html">
+      <div><h2>CLASH</h2><p>Blind duel. Both pick in secret, then the circuit decides who gets hit.</p></div>
+      <span class="play">Play CLASH</span>
+    </a>
+    <a class="game warden" href="warden.html">
+      <div><h2>WARDEN</h2><p>Sword duel against the Warden. Every hit, his and yours, is judged by a circuit.</p></div>
+      <span class="play">Play WARDEN</span>
+    </a>
+    <a class="game floor" href="floor.html">
+      <div><h2>One More Floor</h2><p>Grab the loot and know when to leave. Gold slows you, diamonds glow, coins are loud. The guards' eyes are a circuit.</p></div>
+      <span class="play">Play One More Floor</span>
+    </a>
+  </section>
+
+  <section class="rules">
+    <div><h3 id="seasonTitle">Season 1</h3><p id="seasonSub"></p></div>
+    <a href="season.html">Rules circuits and patch notes</a>
+  </section>
+
+  <section class="board" aria-label="Leaderboard">
+    <div class="head"><h3>Leaderboard</h3><span id="boardNote">Ranked by XP</span></div>
+    <ol id="board"><li class="note">Loading…</li></ol>
+  </section>
+
+  <section class="hist">
+    <h3>Recent matches</h3>
+    <ul id="hist"></ul>
+    <button class="reset" id="reset">Reset profile</button>
+  </section>
+</main>
+
+<script src="season.js"></script>
+<script src="arena.js"></script>
+<script>
+{
+  const $ = id => document.getElementById(id);
+  const S = window.SEASON || { number: 1, name: "", clash: {}, warden: {} };
+  const confirmBox = { armed: false };
+
+  function render() {
+    const p = Arena.load(), r = Arena.rankOf(p.xp);
+    $("name").value = p.name;
+    $("claim").hidden = !!p.named;
+    $("rank").textContent = r.name;
+    $("xp").textContent = p.xp;
+    const pct = r.nextXp ? Math.round(100 * (p.xp - r.floor) / (r.nextXp - r.floor)) : 100;
+    $("bar").style.width = pct + "%";
+    $("next").textContent = r.next ? `${r.nextXp - p.xp} XP to ${r.next}` : "Top rank";
+    $("playtime").textContent = `${Arena.fmtTime(p.secs)} played`;
+    $("record").textContent = `${p.w} win${p.w === 1 ? "" : "s"} · ${p.l} loss${p.l === 1 ? "" : "es"} · ${p.d} draw${p.d === 1 ? "" : "s"}`;
+    const ago = t => { const m = Math.round((Date.now() - t) / 60000); return m < 1 ? "just now" : m < 60 ? `${m} min ago` : m < 1440 ? `${Math.round(m / 60)} h ago` : `${Math.round(m / 1440)} d ago`; };
+    const word = { win: "Win", loss: "Loss", draw: "Draw", played: "Played" };
+    const li = document.createElement("li");
+    $("hist").innerHTML = "";
+    if (!p.history.length) { li.className = "empty"; li.textContent = "No matches yet. You earn 10 XP for every minute you're actively playing any game. Step away and the clock pauses."; $("hist").appendChild(li); }
+    p.history.forEach(h => {
+      const row = document.createElement("li");
+      const g = document.createElement("span"); g.textContent = h.game;
+      const res = document.createElement("span"); res.textContent = `${h.label || word[h.result] || h.result} · +${h.xp} XP`; if (h.result === "win") res.className = "win";
+      const t = document.createElement("span"); t.textContent = ago(h.at); t.style.color = "var(--grey)";
+      row.append(g, res, t); $("hist").appendChild(row);
+    });
+  }
+
+  $("seasonLink").textContent = `Season ${S.number}`;
+  $("seasonTitle").textContent = `Season ${S.number}${S.name ? ": " + S.name : ""}`;
+  const live = [S.clash?.cpu && "CLASH", S.warden?.cpu && "WARDEN", S.floor?.cpu && "One More Floor"].filter(Boolean);
+  const list = live.length > 1 ? live.slice(0, -1).join(", ") + " and " + live[live.length - 1] : live[0];
+  $("seasonSub").textContent = live.length ? `Refereed on X Layer: ${list}.` : "Circuits not taped out yet. Every game runs its circuit locally.";
+
+  async function renderBoard() {
+    const ol = $("board"), me = Arena.load();
+    const note = t => { ol.innerHTML = ""; const li = document.createElement("li"); li.className = "note"; li.textContent = t; ol.appendChild(li); };
+    if (location.protocol === "file:") return note("The leaderboard shows up on the live site.");
+    await Arena.sync();
+    const data = await Arena.board();
+    if (!data || !Array.isArray(data.top)) return note("Leaderboard is offline right now. Your XP is still saved here.");
+    if (!data.top.length) return note("No one on the board yet. Play a minute to take first place.");
+    ol.innerHTML = "";
+    const row = (e) => {
+      const li = document.createElement("li"); if (e.id === me.id) li.className = "you";
+      const pos = document.createElement("span"); pos.className = "pos"; pos.textContent = e.rank;
+      const who = document.createElement("span"); who.className = "who"; who.textContent = e.name + (e.id === me.id ? " (you)" : "");
+      const t = document.createElement("span"); t.className = "t"; t.textContent = Arena.fmtTime(e.secs || 0);
+      const x = document.createElement("span"); x.className = "x"; x.textContent = `${e.xp} XP`;
+      li.append(pos, who, t, x); ol.appendChild(li);
+    };
+    data.top.forEach(row);
+    if (data.you && !data.top.some(e => e.id === me.id)) {
+      const gap = document.createElement("li"); gap.className = "gap"; gap.textContent = "…"; ol.appendChild(gap); row(data.you);
+    }
+    $("boardNote").textContent = `${data.players} player${data.players === 1 ? "" : "s"} · ranked by XP`;
+  }
+
+  $("name").addEventListener("change", () => {
+    if (!Arena.setName($("name").value)) $("name").value = Arena.load().name;
+    render(); renderBoard();
+  });
+  $("claimForm").addEventListener("submit", e => {
+    e.preventDefault();
+    if (!Arena.setName($("claimName").value)) { $("claimErr").textContent = "Use 2 to 20 letters or numbers."; return; }
+    $("claimErr").textContent = ""; render(); renderBoard();
+  });
+  $("reset").addEventListener("click", () => {
+    if (!confirmBox.armed) { confirmBox.armed = true; $("reset").textContent = "Tap again to erase your XP and history"; setTimeout(() => { confirmBox.armed = false; $("reset").textContent = "Reset profile"; }, 4000); return; }
+    const p = Arena.load(); Arena.save({ id: p.id, name: p.name, named: p.named, xp: 0, secs: 0, w: 0, l: 0, d: 0, history: [] });
+    confirmBox.armed = false; $("reset").textContent = "Reset profile"; render();
+  });
+  addEventListener("pageshow", () => { render(); renderBoard(); });
+  render();
+}
+</script>
+</body>
+</html>

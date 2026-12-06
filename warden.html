@@ -1,0 +1,727 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<meta name="theme-color" content="#ffffff">
+<title>WARDEN sword duel</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Big+Shoulders+Display:wght@700;900&family=Archivo:wght@400;600&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --ink:#000; --paper:#fff; --cobalt:#1d2bff; --grey:#6b6b6b; --rule:#e2e2e2;
+    --display:"Big Shoulders Display","Arial Narrow",Impact,sans-serif;
+    --body:"Archivo",system-ui,-apple-system,"Segoe UI",sans-serif;
+  }
+  *{box-sizing:border-box;margin:0}
+  html{-webkit-text-size-adjust:100%}
+  body{background:var(--paper);color:var(--ink);font:400 16px/1.45 var(--body);min-height:100dvh}
+  main{max-width:640px;margin:0 auto;padding:14px 14px calc(28px + env(safe-area-inset-bottom))}
+  button{font:inherit;color:inherit;cursor:pointer}
+  :focus-visible{outline:3px solid var(--cobalt);outline-offset:3px}
+
+  .top{display:flex;align-items:baseline;justify-content:space-between;gap:12px}
+  .logo{font:900 40px/1 var(--display);letter-spacing:-0.01em}
+  .ref{font-size:13px;color:var(--grey);text-align:right}
+  .ref b{color:var(--ink);font-weight:600}
+  .ref.on b,#mode.on b{color:var(--cobalt)}
+  .back{display:block;color:var(--ink);font-weight:600;margin-bottom:2px}
+
+  .how,.proof{border-top:2px solid var(--ink)}
+  .how{margin-top:10px;border-bottom:2px solid var(--ink)}
+  .how summary,.proof summary{list-style:none;padding:10px 0;font-weight:600;display:flex;justify-content:space-between}
+  .how summary::-webkit-details-marker,.proof summary::-webkit-details-marker{display:none}
+  .how summary::after,.proof summary::after{content:"+";font:900 22px/1 var(--display)}
+  .how[open] summary::after,.proof[open] summary::after{content:"−"}
+  .how ul{list-style:none;padding:0 0 12px;display:grid;gap:6px;font-size:15px}
+  .how li span{font-weight:600}
+
+  .hud{display:grid;grid-template-columns:1fr auto 1fr;align-items:end;gap:10px;margin:14px 0 8px}
+  .hud .nm{font:900 28px/1 var(--display)}
+  .hud .p2 .nm{color:var(--cobalt);text-align:right}
+  .hpbar{height:14px;background:var(--rule);margin-top:5px;position:relative;overflow:hidden}
+  .hpbar i{position:absolute;inset:0 auto 0 0;background:var(--ink);transition:width .18s}
+  .p2 .hpbar i{left:auto;right:0;background:var(--cobalt)}
+  .clock{font:900 30px/1 var(--display);min-width:46px;text-align:center}
+  .clock.low{color:var(--cobalt)}
+
+  .arena{position:relative;min-height:260px;display:flex;align-items:flex-end;border:2px solid var(--ink);background:var(--paper);touch-action:none;user-select:none;-webkit-user-select:none}
+  canvas{display:block;width:100%;height:auto}
+  .overlay{position:absolute;inset:0;display:flex;flex-direction:column;justify-content:safe center;padding:18px;background:rgba(255,255,255,.94);overflow:auto}
+  .overlay[hidden]{display:none}
+  .overlay .big{font:900 clamp(34px,10vw,72px)/1 var(--display)}
+  .overlay .big.p2w{color:var(--cobalt)}
+  .overlay p{margin-top:6px;font-size:14px;color:var(--grey);max-width:44ch}
+  .overlay .row{display:flex;gap:10px;margin-top:12px}
+  .cta{min-height:58px;padding:0 22px;border:0;background:var(--ink);color:var(--paper);font:900 24px/1 var(--display)}
+  .cta.ghost{background:transparent;color:var(--ink);border:2px solid var(--ink)}
+
+  .pad{display:grid;grid-template-columns:1fr 1fr 1.25fr 1.25fr;gap:8px;margin-top:10px;touch-action:none;user-select:none;-webkit-user-select:none}
+  .pad button{min-height:64px;border:2px solid var(--ink);background:var(--paper);font:900 21px/1 var(--display);-webkit-tap-highlight-color:transparent}
+  .pad button.on{background:var(--ink);color:var(--paper)}
+  .pad .hv{border-color:var(--cobalt);color:var(--cobalt)}
+  .pad .hv.on{background:var(--cobalt);color:var(--paper)}
+  .overlay .row{flex-wrap:wrap}
+  .overlay .join input{min-height:58px;width:130px;border:2px solid var(--ink);padding:0 12px;font:900 26px/1 var(--display);letter-spacing:.12em;text-transform:uppercase;background:var(--paper);color:var(--ink)}
+  .overlay .code{font:900 clamp(56px,14vw,96px)/0.9 var(--display);letter-spacing:.04em;margin:2px 0 6px}
+  /* the fight box is short on phones: size the menu to the box so both buttons stay in view */
+  .arena{container-type:inline-size}
+  .overlay .big{font-size:clamp(30px,9cqw,72px)}
+  .overlay p{font-size:clamp(12.5px,2.6cqw,14px)}
+  @container (max-width: 700px){
+    .overlay .big{font-size:clamp(28px,7.5cqw,52px)}
+    .overlay .code{font-size:clamp(44px,11cqw,80px)}
+    .overlay .cta,.overlay .join input{min-height:48px}
+    .overlay .link{padding-top:8px}
+    .overlay{padding:14px 18px}
+    .overlay p{margin-top:4px}
+    .overlay .row{margin-top:8px}
+  }
+  @container (max-width: 520px){
+    .overlay{padding:12px}
+    .overlay .row{flex-wrap:nowrap;gap:8px;margin-top:10px}
+    .overlay .row .cta{flex:1 1 0;min-height:48px;padding:0 8px;font-size:clamp(16px,4.6cqw,22px)}
+    .overlay .row .cta.wide{flex:1 1 100%}
+  }
+  .overlay .link{background:none;border:0;padding:12px 0 0;color:var(--ink);opacity:.7;text-decoration:underline;font-size:14px;align-self:flex-start}
+
+  .log{margin-top:14px;font-size:13px;padding:0;max-height:220px;overflow:auto}
+  .log:empty{display:none}
+  .log li{display:grid;grid-template-columns:26px 1fr auto;gap:8px;padding:6px 0;border-bottom:1px solid var(--rule);list-style:none}
+  .log .n{color:var(--grey)}
+  .log .ok{color:var(--cobalt);font-weight:600}
+  .log .bad{color:#c00;font-weight:600}
+
+  .proof{margin-top:18px}
+  .proof pre{white-space:pre-wrap;word-break:break-all;font:13px/1.5 ui-monospace,Menlo,Consolas,monospace;color:var(--grey)}
+  .smoke{margin:12px 0;min-height:52px;width:100%;background:var(--ink);color:var(--paper);border:0;font-weight:600}
+  @media (hover:hover) and (pointer:fine){.pad{display:none}}
+  @media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<main>
+  <header class="top">
+    <h1 class="logo">WARDEN</h1>
+    <div class="ref"><a class="back" href="index.html">Arena</a><span id="mode">Judge: <b>…</b></span></div>
+  </header>
+
+  <details class="how">
+    <summary>How to play</summary>
+    <ul>
+      <li>Beat the Warden in 90 seconds. Every hit is judged by a circuit.</li>
+      <li><span>Light</span> is fast, 1 damage. <span>Heavy</span> is slow, 2 damage, and staggers.</li>
+      <li><span>Block</span> stops light hits from the front. Heavy breaks through for 1.</li>
+      <li><span>Dash</span> makes you untouchable for a moment. Dash through the Warden to hit his back, where blocks don't work.</li>
+      <li>Hit someone while they wind up an attack for a counter: 2 or 3 damage and a stagger.</li>
+      <li>If time runs out, whoever has more health left wins.</li>
+      <li><span>Duel a friend online</span>: create a room, send the code, and fight each other. Both start with 12 health and the same moves.</li>
+    </ul>
+  </details>
+
+  <section class="hud" aria-label="Health">
+    <div class="p1"><div class="nm" id="n1">You</div><div class="hpbar"><i id="hp1"></i></div></div>
+    <div class="clock" id="clock">90</div>
+    <div class="p2"><div class="nm" id="n2">Warden</div><div class="hpbar"><i id="hp2"></i></div></div>
+  </section>
+
+  <div class="arena" id="arena">
+    <canvas id="cv" width="520" height="230" aria-label="Arena"></canvas>
+    <div class="overlay" id="overlay"></div>
+  </div>
+
+  <div class="pad" id="pad">
+    <button data-k="left" aria-label="Move left">◀</button>
+    <button data-k="right" aria-label="Move right">▶</button>
+    <button data-k="light">Light</button>
+    <button data-k="heavy" class="hv">Heavy</button>
+    <button data-k="block" style="grid-column:span 2">Block</button>
+    <button data-k="dash" style="grid-column:span 2">Dash</button>
+  </div>
+  <section class="ctrl" aria-label="Keyboard controls">
+    <h2>Controls</h2>
+    <dl>
+      <dt><kbd>A</kbd><kbd>D</kbd> or <kbd>&larr;</kbd><kbd>&rarr;</kbd></dt><dd>Move</dd>
+      <dt><kbd>J</kbd></dt><dd>Light attack: fast, 1 damage</dd>
+      <dt><kbd>K</kbd></dt><dd>Heavy attack: slow, 2 damage, staggers</dd>
+      <dt>Hold <kbd>L</kbd></dt><dd>Block light hits from the front</dd>
+      <dt><kbd>Space</kbd></dt><dd>Dash: untouchable for a moment, go through to hit his back</dd>
+    </dl>
+  </section>
+
+  <ol class="log" id="log"></ol>
+
+  <details class="proof">
+    <summary>Check the judge on X Layer</summary>
+    <pre id="proof"></pre>
+    <button class="smoke" id="smoke">Smoke test: call a public circuit</button>
+    <pre id="smokeOut"></pre>
+  </details>
+</main>
+
+<script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<script src="season.js"></script>
+<script src="arena.js"></script>
+<script>Arena.track("WARDEN")</script>
+<script type="module">
+// ethers loads only if available; LOCAL mode works without it
+let ethers = null;
+try { ({ ethers } = await import("https://cdn.jsdelivr.net/npm/ethers@6.13.4/+esm")); } catch (e) { console.warn("ethers unavailable, local mode only", e); }
+const toHex = u => "0x" + [...u].map(x => x.toString(16).padStart(2, "0")).join("");
+const fromHex = h => new Uint8Array(h.slice(2).match(/../g).map(x => parseInt(x, 16)));
+
+// ======================= CONFIG =======================
+const CONFIG = {
+  // Filled from season.js. Leave season.js empty to play in LOCAL mode.
+  CPU: window.SEASON?.warden?.cpu || "",
+  CIRCUIT_ID: window.SEASON?.warden?.id || 0,
+  RPCS: ["https://rpc.xlayer.tech", "https://xlayerrpc.okx.com"],
+  PLAYER_HP: 10,
+  WARDEN_HP: 22,
+  DUEL_HP: 12,
+  ROUND_SECONDS: 90,
+  ROOM_PREFIX: "warden-xlayer-room-",
+  SNAPSHOT_MS: 50,
+  // Public circuit for the smoke test (processor #0, circuit #1: a 2-input XOR)
+  SMOKE: { cpu: "0x839bdD6fa7A66416A609A735e11DE5411B98574e", id: 1 },
+};
+// ======================================================
+
+// 18-gate hit judge. Inputs: h, s0, s1, b. Outputs: d0, d1, stg.
+const NETLIST = {"gates":[["ns1","s1","s1"],["ns0","s0","s0"],["windN","s1","s0"],["t","s0","b"],["idlN","ns1","t"],["idl","idlN","idlN"],["nt","t","t"],["blkN","ns1","nt"],["x1","idl","h"],["d1","windN","x1"],["bw","blkN","windN"],["x2","bw","h"],["nh","h","h"],["x3","idl","nh"],["d0","x2","x3"],["dashN","s1","ns0"],["x4","h","dashN"],["stg","windN","x4"]],"outs":["d0","d1","stg"]};
+const ABI = [
+  "function circuitInfo(uint256) view returns (uint32 nIn, uint32 nOut, uint32 nState, uint32 gateCount)",
+  "function eval(uint256,bytes) view returns (bytes)",
+];
+const STATE_NAMES = ["standing", "blocking", "dashing", "winding up"];
+const $ = id => document.getElementById(id);
+const onChain = !!CONFIG.CPU;
+let contract = null;
+
+// ---------- the judge ----------
+// Input byte, lowest bit first: bit0 heavy, bit1-2 defender state (0 idle, 1 block, 2 dash, 3 windup), bit3 defender faces attacker
+const packInput = (heavy, st, facing) => (heavy ? 1 : 0) | (st << 1) | (facing ? 8 : 0);
+function localEval(x) {
+  const v = { h: x & 1, s0: (x >> 1) & 1, s1: (x >> 2) & 1, b: (x >> 3) & 1 };
+  for (const [n, i, j] of NETLIST.gates) v[n] = 1 - (v[i] & v[j]);
+  const o = NETLIST.outs.map(k => v[k]);
+  return o[0] | (o[1] << 1) | (o[2] << 2);
+}
+async function judge(x) {
+  if (!onChain) return { byte: localEval(x), src: "local" };
+  const out = await contract.eval(CONFIG.CIRCUIT_ID, toHex(new Uint8Array([x])));
+  return { byte: fromHex(out)[0], src: "chain" };
+}
+async function provider() {
+  if (!ethers) throw new Error("Chain library could not load");
+  for (const url of CONFIG.RPCS) {
+    try { const p = new ethers.JsonRpcProvider(url, 196, { staticNetwork: true }); await p.getBlockNumber(); return p; }
+    catch (e) { console.warn("RPC failed", url); }
+  }
+  throw new Error("No X Layer RPC reachable");
+}
+
+// ---------- world ----------
+const W = 520, H = 230, FLOOR = 196, BODY = 30;
+const cv = $("cv"), ctx = cv.getContext("2d");
+function fitCanvas() {
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  cv.width = W * dpr; cv.height = H * dpr; ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+}
+fitCanvas();
+
+const ATTACKS = {
+  player: { light: { wind: 140, active: 90, rec: 230, reach: 64 }, heavy: { wind: 520, active: 110, rec: 460, reach: 78 } },
+  warden: { light: { wind: 420, active: 100, rec: 360, reach: 68 }, heavy: { wind: 760, active: 120, rec: 520, reach: 84 } },
+};
+// mode: "solo" (vs the Warden), "host" or "guest" (online duel). In a duel the host runs the fight;
+// P is the host's fighter (black, left), Wd is the guest's fighter (blue, right). Both use the player's moves.
+let mode = "solo", names = ["You", "Warden"];
+let matchNo = 0, P, Wd, running = false, timeLeft, last = 0, hitStop = 0, shake = 0, floats = [], hitNo = 0, pending = 0;
+const duel = () => mode !== "solo";
+const specs = f => (duel() ? ATTACKS.player : ATTACKS[f.kind]);
+
+function fighter(x, face, hp, kind) {
+  return { x, face, hp, max: hp, kind, st: "idle", t: 0, atk: null, dashCD: 0, flash: 0, aiT: 0, blockT: 0 };
+}
+function reset() {
+  const hp1 = duel() ? CONFIG.DUEL_HP : CONFIG.PLAYER_HP, hp2 = duel() ? CONFIG.DUEL_HP : CONFIG.WARDEN_HP;
+  P = fighter(140, 1, hp1, "player");
+  Wd = fighter(380, -1, hp2, "warden");
+  timeLeft = CONFIG.ROUND_SECONDS; floats = []; hitNo = 0; pending = 0; shake = 0; hitStop = 0;
+  keys.left = keys.right = keys.block = false; rkeys.left = rkeys.right = rkeys.block = false;
+  $("log").innerHTML = "";
+  renderHud();
+}
+function setNames(n) { names = n; $("n1").textContent = n[0]; $("n2").textContent = n[1]; }
+
+// circuit state code for a defender
+function stateCode(f) {
+  if (f.st === "block") return 1;
+  if (f.st === "dash") return 2;
+  if (f.st === "wind") return 3;
+  return 0;
+}
+
+// ---------- input ----------
+const keys = { left: false, right: false, block: false };    // this device's fighter
+const rkeys = { left: false, right: false, block: false };   // the guest's fighter, on the host
+const KEYMAP = { a: "left", arrowleft: "left", d: "right", arrowright: "right", j: "light", z: "light", k: "heavy", x: "heavy", l: "block", c: "block", " ": "dash", shift: "dash" };
+addEventListener("keydown", e => {
+  if (e.target && e.target.tagName === "INPUT") return;
+  const k = KEYMAP[e.key.toLowerCase()]; if (!k) return;
+  if (running) e.preventDefault();
+  if (e.repeat && !(k in keys)) return;
+  press(k, true);
+});
+addEventListener("keyup", e => { const k = KEYMAP[e.key.toLowerCase()]; if (k) press(k, false); });
+document.querySelectorAll("#pad button").forEach(b => {
+  const k = b.dataset.k;
+  b.addEventListener("pointerdown", e => { e.preventDefault(); b.setPointerCapture(e.pointerId); b.classList.add("on"); press(k, true); });
+  const up = () => { b.classList.remove("on"); press(k, false); };
+  b.addEventListener("pointerup", up); b.addEventListener("pointercancel", up); b.addEventListener("lostpointercapture", up);
+});
+function press(k, down) {
+  if (mode === "guest") {
+    if (k in keys) { if (keys[k] === down) return; keys[k] = down; }
+    else if (!down) return;
+    send({ t: "in", k, down });
+    return;
+  }
+  if (k in keys) { keys[k] = down; return; }
+  if (!down || !running) return;
+  if (k === "light" || k === "heavy") startAttack(P, k === "heavy");
+  if (k === "dash") startDash(P);
+}
+function remotePress(k, down) {
+  if (k in rkeys) { rkeys[k] = !!down; return; }
+  if (!down || !running) return;
+  if (k === "light" || k === "heavy") startAttack(Wd, k === "heavy");
+  if (k === "dash") startDash(Wd);
+}
+
+// ---------- actions ----------
+const busy = f => ["wind", "active", "rec", "dash", "stagger"].includes(f.st);
+function startAttack(f, heavy) {
+  if (busy(f)) return;
+  const spec = specs(f)[heavy ? "heavy" : "light"];
+  f.st = "wind"; f.t = spec.wind; f.atk = { heavy, spec, hit: false };
+}
+function startDash(f) {
+  if (busy(f) || f.dashCD > 0) return;
+  f.st = "dash"; f.t = 210; f.dashCD = 650;
+}
+
+// ---------- contact → circuit ----------
+function tryHit(att, def) {
+  const a = att.atk;
+  if (!a || a.hit) return;
+  const dx = def.x - att.x;
+  if (Math.sign(dx) !== att.face && dx !== 0) return;                       // target behind the blade
+  if (Math.abs(dx) - BODY / 2 > a.spec.reach) return;                       // out of reach
+  a.hit = true;
+  const st = stateCode(def);
+  const facing = def.face === Math.sign(att.x - def.x);
+  const input = packInput(a.heavy, st, facing);
+  const n = ++hitNo, match = matchNo; pending++;
+  hitStop = 60;
+  judge(input).then(r => {
+    if (match !== matchNo) return;   // answer for a fight that already ended
+    pending--;
+    const dmg = r.byte & 3, stg = (r.byte >> 2) & 1;
+    const hit = { n, att: att === P ? 0 : 1, heavy: a.heavy, st, facing, dmg, stg, input, byte: r.byte, src: r.src };
+    applyHit(att, def, dmg, stg, st, facing, a.heavy);
+    logHit(hit);
+    if (mode === "host") send({ t: "hit", ...hit });
+  }).catch(e => {
+    if (match !== matchNo) return;
+    pending--; console.error(e);
+    const hit = { n, att: att === P ? 0 : 1, heavy: a.heavy, st, facing, dmg: null, stg: null, input, src: "error" };
+    logHit(hit);
+    if (mode === "host") send({ t: "hit", ...hit });
+  });
+}
+function addFloat(x, text, color) {
+  const f = { x, y: FLOOR - 92, text, life: 900, color };
+  floats.push(f);
+  if (mode === "host") outbox.push({ x, text, color });
+}
+function applyHit(att, def, dmg, stg, st, facing, heavy) {
+  if (!running) return;
+  def.hp = Math.max(0, def.hp - dmg);
+  let label = dmg ? `−${dmg}` : st === 2 ? "Dodged" : "Blocked";
+  if (st === 3 && dmg) label = `Counter −${dmg}`;
+  if (!facing && st === 1 && dmg) label = `Back −${dmg}`;
+  addFloat(def.x, label, def.kind === "warden" ? "#1d2bff" : "#000");
+  if (dmg) { def.flash = 140; shake = heavy || st === 3 ? 9 : 5; if (def === mine() && navigator.vibrate) navigator.vibrate(dmg * 40); }
+  if (stg) { def.st = "stagger"; def.t = def.kind === "warden" ? (duel() ? 520 : 380) : 520; def.atk = null; }
+  renderHud();
+  if (def.hp <= 0) end();
+}
+const mine = () => (mode === "guest" ? Wd : P);
+
+function logHit(h) {
+  const who = names[h.att], tgt = names[1 - h.att];
+  const whoTxt = who === "You" ? "You" : who, tgtTxt = tgt === "You" ? "you" : tgt;
+  const li = document.createElement("li");
+  const res = h.dmg === null ? "no answer" : `${h.dmg} dmg${h.stg ? ", stagger" : ""}`;
+  const n = document.createElement("span"); n.className = "n"; n.textContent = h.n;
+  const txt = document.createElement("span"); txt.textContent = `${whoTxt} ${h.heavy ? "heavy" : "light"} → ${tgtTxt} (${STATE_NAMES[h.st] || "?"}${h.facing ? "" : ", from behind"}) = ${res}`;
+  const src = document.createElement("span");
+  src.className = h.src === "chain" ? "ok" : h.src === "error" ? "bad" : "n";
+  src.textContent = h.src === "chain" ? "eval ✓" : h.src === "error" ? "RPC ✗" : "local";
+  li.append(n, txt, src);
+  $("log").prepend(li);
+  while ($("log").children.length > 60) $("log").lastChild.remove();
+  if (h.byte !== undefined) $("proof").textContent = proofText() + `\n\nHit ${h.n}: eval(${CONFIG.CIRCUIT_ID}, 0x${h.input.toString(16).padStart(2, "0")}) → 0x${h.byte.toString(16).padStart(2, "0")}  (${res})`;
+}
+
+// ---------- Warden AI (plain script, not a circuit) ----------
+function wardenThink(dt) {
+  const w = Wd, dist = Math.abs(P.x - w.x);
+  if (!busy(w) && w.st !== "block") w.face = Math.sign(P.x - w.x) || w.face;
+  if (P.st === "wind" && P.atk && !P.atk.seen) {
+    // the Warden reads each of your wind-ups once, the moment it starts
+    P.atk.seen = true;
+    if (!busy(w) && dist < 130) {
+      const r = Math.random();
+      if (P.atk.heavy && r < 0.55) { if (dist > 80) w.x += w.face * (dist - 72); w.st = "idle"; startAttack(w, false); return; }
+      if (w.st !== "block" && r > (P.atk.heavy ? 0.7 : 0.75)) { w.st = "block"; w.blockT = 520; return; }
+    }
+  }
+  if (w.st === "block") { w.blockT -= dt; if (w.blockT <= 0) w.st = "idle"; return; }
+  if (busy(w)) return;
+  w.aiT -= dt;
+  if (dist > 74) { w.x += w.face * 0.095 * dt; w.st = "move"; return; }
+  w.st = "idle";
+  if (w.aiT > 0) return;
+  const r = Math.random();
+  if (r < 0.58) startAttack(w, Math.random() < 0.4);
+  else if (r < 0.78) { w.st = "block"; w.blockT = 600; }
+  else { w.x -= w.face * 28; }
+  w.aiT = 280 + Math.random() * 420;
+}
+
+// ---------- loop ----------
+function step(f, dt) {
+  f.flash = Math.max(0, f.flash - dt);
+  f.dashCD = Math.max(0, f.dashCD - dt);
+  if (f.st === "wind" || f.st === "active" || f.st === "rec" || f.st === "dash" || f.st === "stagger") {
+    f.t -= dt;
+    if (f.st === "dash") f.x += f.face * 0.42 * dt;
+    if (f.t <= 0) {
+      if (f.st === "wind") { f.st = "active"; f.t = f.atk.spec.active; }
+      else if (f.st === "active") { f.st = "rec"; f.t = f.atk.spec.rec; }
+      else { f.st = "idle"; f.atk = null; }
+    }
+  }
+  f.x = Math.max(24, Math.min(W - 24, f.x));
+}
+function control(f, k, dt) {
+  if (busy(f)) return;
+  const dir = (k.right ? 1 : 0) - (k.left ? 1 : 0);
+  if (k.block) { f.st = "block"; if (dir) f.x += dir * 0.06 * dt; return; }
+  if (dir) { f.face = dir; f.x += dir * 0.16 * dt; f.st = "move"; } else f.st = "idle";
+}
+let snapT = 0, outbox = [];
+function frame(now) {
+  const dt = Math.min(40, now - (last || now)); last = now;
+  if (running && mode !== "guest") {
+    if (hitStop > 0) hitStop -= dt;
+    else {
+      control(P, keys, dt);
+      if (mode === "solo") wardenThink(dt); else control(Wd, rkeys, dt);
+      step(P, dt); step(Wd, dt);
+      if (P.st === "active") tryHit(P, Wd);
+      if (Wd.st === "active") tryHit(Wd, P);
+      timeLeft -= dt / 1000;
+      if (timeLeft <= 0) { timeLeft = 0; end(); }
+    }
+  }
+  if (mode === "host" && running) { snapT -= dt; if (snapT <= 0) { snapT = CONFIG.SNAPSHOT_MS; send(snapshot()); } }
+  if (running || mode === "guest") {
+    $("clock").textContent = Math.ceil(timeLeft);
+    $("clock").classList.toggle("low", timeLeft <= 15);
+  }
+  floats.forEach(f => { f.life -= dt; f.y -= dt * 0.03; });
+  floats = floats.filter(f => f.life > 0);
+  shake = Math.max(0, shake - dt * 0.03);
+  draw();
+  requestAnimationFrame(frame);
+}
+
+// ---------- online duel: host streams the fight, guest sends keys ----------
+const packF = f => ({ x: Math.round(f.x * 10) / 10, face: f.face, hp: f.hp, max: f.max, st: f.st, t: Math.round(f.t), flash: Math.round(f.flash),
+  atk: f.atk ? { heavy: f.atk.heavy, wind: f.atk.spec.wind, reach: f.atk.spec.reach } : null });
+function snapshot() {
+  const s = { t: "s", m: matchNo, P: packF(P), W: packF(Wd), time: Math.round(timeLeft * 100) / 100, shake: Math.round(shake), fl: outbox };
+  outbox = [];
+  return s;
+}
+const num = (v, d = 0) => (Number.isFinite(+v) ? +v : d);
+const ST = new Set(["idle", "move", "wind", "active", "rec", "dash", "stagger", "block"]);
+function unpackF(f, s) {
+  if (!s) return;
+  f.x = Math.max(0, Math.min(W, num(s.x, f.x))); f.face = s.face === -1 ? -1 : 1;
+  f.max = Math.max(1, Math.min(99, num(s.max, f.max)));
+  const hp = Math.max(0, Math.min(f.max, num(s.hp, f.hp)));
+  if (f === Wd && mode === "guest" && hp < f.hp && navigator.vibrate) navigator.vibrate((f.hp - hp) * 40);
+  f.hp = hp;
+  f.st = ST.has(s.st) ? s.st : "idle"; f.t = num(s.t); f.flash = num(s.flash);
+  f.atk = s.atk ? { heavy: !!s.atk.heavy, spec: { wind: Math.max(1, num(s.atk.wind, 140)), reach: num(s.atk.reach, 64) } } : null;
+}
+function applySnapshot(s) {
+  if (!P || !Wd) return;
+  unpackF(P, s.P); unpackF(Wd, s.W);
+  timeLeft = Math.max(0, Math.min(CONFIG.ROUND_SECONDS, num(s.time, timeLeft)));
+  shake = Math.max(shake, Math.min(12, num(s.shake)));
+  (Array.isArray(s.fl) ? s.fl.slice(0, 8) : []).forEach(f => floats.push({ x: num(f.x), y: FLOOR - 92, text: String(f.text || "").slice(0, 16), life: 900, color: f.color === "#1d2bff" ? "#1d2bff" : "#000" }));
+  renderHud();
+}
+
+let peer = null, conn = null;
+const send = d => { try { if (conn && conn.open) conn.send(d); } catch (e) { console.error(e); } };
+function closeOnline() {
+  try { conn && conn.close(); } catch {}
+  try { peer && peer.destroy(); } catch {}
+  peer = conn = null;
+}
+addEventListener("pagehide", () => { try { conn && conn.close(); } catch {} });
+const roomCode = () => Array.from({ length: 4 }, () => "ABCDEFGHJKMNPQRSTUVWXYZ"[Math.floor(Math.random() * 23)]).join("");
+
+function onlineMenu() {
+  if (!window.Peer) return overlay(`<div class="big">Offline</div><p>Online duels need an internet connection. Reload when you're connected.</p><div class="row"><button class="cta ghost" id="back">Back</button></div>`, () => $("back").onclick = soloMenu);
+  overlay(`<div class="big">Duel a friend</div>
+    <p>Each player on their own device. Every hit in the duel is judged by the same circuit${onChain ? " on X Layer" : ""}.</p>
+    <div class="row"><button class="cta" id="create">Create a room</button></div>
+    <div class="row join"><input id="code" maxlength="4" placeholder="Code" autocomplete="off" autocapitalize="characters" aria-label="Room code"><button class="cta ghost" id="join">Join</button></div>
+    <button class="link" id="back">Back</button>`, () => {
+    $("create").onclick = createRoom;
+    $("join").onclick = () => { const c = $("code").value.trim().toUpperCase(); if (/^[A-Z]{4}$/.test(c)) joinRoom(c); else $("code").focus(); };
+    $("code").addEventListener("keydown", e => { if (e.key === "Enter") $("join").click(); });
+    $("back").onclick = soloMenu;
+  });
+}
+function createRoom() {
+  closeOnline();
+  const code = roomCode();
+  peer = new Peer(CONFIG.ROOM_PREFIX + code);
+  overlay(`<div class="big">…</div><p>Opening a room.</p><button class="link" id="back">Cancel</button>`, () => $("back").onclick = leaveOnline);
+  peer.on("open", () => {
+    const link = `${location.origin === "null" ? "" : location.origin}${location.pathname}?duel=${code}`;
+    overlay(`<p>Room code</p><div class="code">${code}</div>
+      <p>Send the code or the link to your rival. The duel starts when they join.</p>
+      <div class="row"><button class="cta" id="copyLink">Copy invite link</button></div>
+      <button class="link" id="back">Cancel</button>`, () => {
+      $("copyLink").onclick = async () => { try { await navigator.clipboard.writeText(link); $("copyLink").textContent = "Copied"; } catch { $("copyLink").textContent = link; } };
+      $("back").onclick = leaveOnline;
+    });
+  });
+  peer.on("connection", c => { if (conn) { c.close(); return; } conn = c; wire("host"); });
+  peer.on("error", e => { if (e.type === "unavailable-id") return createRoom(); onlineError(e); });
+}
+function joinRoom(code) {
+  closeOnline();
+  overlay(`<div class="big">…</div><p>Joining room ${code}.</p><button class="link" id="back">Cancel</button>`, () => $("back").onclick = leaveOnline);
+  peer = new Peer();
+  const me = peer;
+  peer.on("open", () => { conn = peer.connect(CONFIG.ROOM_PREFIX + code, { reliable: true }); wire("guest"); });
+  peer.on("error", e => onlineError(e, code));
+  setTimeout(() => { if (peer === me && mode === "solo") onlineError({ type: "peer-unavailable" }, code); }, 12000);
+}
+function onlineError(e, code) {
+  console.error(e);
+  const msg = e.type === "peer-unavailable" ? `No open room with code ${code}. Check the code with your rival.` :
+              e.type === "network" || e.type === "server-error" ? "Couldn't reach the matchmaking server. Check your connection and try again." :
+              `Connection problem: ${e.type || e.message}.`;
+  closeOnline(); mode = "solo";
+  overlay(`<div class="big">…</div><p>${msg}</p><div class="row"><button class="cta" id="retry">Try again</button><button class="cta ghost" id="back">Back</button></div>`, () => {
+    $("retry").onclick = onlineMenu; $("back").onclick = soloMenu;
+  });
+}
+function leaveOnline() { running = false; closeOnline(); mode = "solo"; setNames(["You", "Warden"]); reset(); soloMenu(); }
+let pendingRole = null;
+function wire(role) {
+  pendingRole = role;
+  conn.on("open", () => {
+    mode = role;
+    setNames(role === "host" ? ["You", "Rival"] : ["Rival", "You"]);
+    if (role === "host") start(); else if (!running) { reset(); overlay(""); }
+  });
+  conn.on("data", onMsg);
+  conn.on("close", () => {
+    if (mode === "solo") return;
+    running = false; closeOnline(); mode = "solo";
+    overlay(`<div class="big">Gone</div><p>Your rival left the duel.</p><div class="row"><button class="cta" id="back">Back to menu</button></div>`, () => $("back").onclick = () => { setNames(["You", "Warden"]); reset(); soloMenu(); });
+  });
+}
+function onMsg(d) {
+  if (!d || typeof d !== "object") return;
+  // data can arrive a moment before this side's "open" event fires
+  if (mode === "solo" && pendingRole === "guest" && conn) { mode = "guest"; setNames(["Rival", "You"]); }
+  if (mode === "host") {
+    if (d.t === "in" && typeof d.k === "string") remotePress(d.k, d.down);
+    else if (d.t === "again" && !running) start();
+  } else if (mode === "guest") {
+    if (d.t === "start") { matchNo = num(d.m); reset(); running = true; overlay(""); }
+    else if (d.t === "s") {
+      if (num(d.m) > matchNo) { matchNo = num(d.m); reset(); overlay(""); }   // missed the start message
+      if (num(d.m) === matchNo) { running = true; applySnapshot(d); }
+    }
+    else if (d.t === "hit") logHit({ n: num(d.n), att: d.att === 1 ? 1 : 0, heavy: !!d.heavy, st: Math.max(0, Math.min(3, num(d.st))), facing: !!d.facing,
+      dmg: d.dmg === null ? null : Math.max(0, Math.min(3, num(d.dmg))), stg: num(d.stg) ? 1 : 0, input: num(d.input) & 15, byte: d.byte === undefined ? undefined : num(d.byte) & 7, src: d.src === "chain" ? "chain" : d.src === "error" ? "error" : "local" });
+    else if (d.t === "end") { applySnapshot(d.snap || {}); hitNo = num(d.hits); running = false; showEnd(); }
+  }
+}
+
+// ---------- drawing ----------
+function drawFighter(f) {
+  const col = f.kind === "player" ? "#000" : "#1d2bff";
+  const x = f.x, top = FLOOR - 64;
+  ctx.save();
+  if (f.st === "dash") ctx.globalAlpha = 0.35;
+  if (f.st === "stagger") ctx.translate(Math.sin(performance.now() / 30) * 3, 0);
+  ctx.fillStyle = f.flash > 0 ? "#fff" : col;
+  ctx.strokeStyle = col; ctx.lineWidth = 3;
+  ctx.fillRect(x - BODY / 2, top, BODY, 64);
+  ctx.strokeRect(x - BODY / 2, top, BODY, 64);
+  // eye shows facing
+  ctx.fillStyle = f.flash > 0 ? col : "#fff";
+  ctx.fillRect(x + f.face * 6 - 3, top + 12, 6, 6);
+  // blade
+  ctx.strokeStyle = col; ctx.lineWidth = f.atk?.heavy ? 7 : 4;
+  if (f.st === "wind" && f.atk) {
+    const k = Math.max(0, Math.min(1, 1 - f.t / f.atk.spec.wind));
+    ctx.beginPath(); ctx.moveTo(x, top + 20); ctx.lineTo(x - f.face * (18 + 14 * k), top - 14 - 8 * k); ctx.stroke();
+    if (f !== mine()) { ctx.fillStyle = col; ctx.font = "900 34px 'Big Shoulders Display', Impact, sans-serif"; ctx.textAlign = "center"; ctx.fillText(f.atk.heavy ? "!!" : "!", x, top - 26); }
+  } else if (f.st === "active" && f.atk) {
+    ctx.beginPath(); ctx.moveTo(x + f.face * BODY / 2, top + 26); ctx.lineTo(x + f.face * (BODY / 2 + f.atk.spec.reach), top + 26); ctx.stroke();
+  } else if (f.st !== "block") {
+    ctx.lineWidth = 4; ctx.beginPath(); ctx.moveTo(x + f.face * BODY / 2, top + 34); ctx.lineTo(x + f.face * (BODY / 2 + 22), top + 50); ctx.stroke();
+  }
+  if (f.st === "block") { ctx.fillStyle = col; ctx.fillRect(x + f.face * (BODY / 2 + 4) - 4, top + 4, 8, 50); }
+  // in a duel, mark which fighter is yours
+  if (duel() && f === mine()) { ctx.fillStyle = col; ctx.font = "600 12px Archivo, sans-serif"; ctx.textAlign = "center"; ctx.fillText("YOU", x, FLOOR + 22); }
+  ctx.restore();
+}
+function draw() {
+  ctx.save();
+  ctx.clearRect(0, 0, W, H);
+  if (shake) ctx.translate((Math.random() - 0.5) * shake, (Math.random() - 0.5) * shake);
+  ctx.fillStyle = "#000"; ctx.fillRect(0, FLOOR, W, 3);
+  ctx.fillStyle = "#e2e2e2"; for (let i = 0; i < W; i += 40) ctx.fillRect(i, FLOOR + 12, 20, 2);
+  if (P && Wd) { if (mode === "guest") { drawFighter(P); drawFighter(Wd); } else { drawFighter(Wd); drawFighter(P); } }
+  ctx.textAlign = "center";
+  floats.forEach(f => { ctx.globalAlpha = Math.min(1, f.life / 300); ctx.fillStyle = f.color; ctx.font = "900 30px 'Big Shoulders Display', Impact, sans-serif"; ctx.fillText(f.text, f.x, f.y); });
+  ctx.globalAlpha = 1;
+  if (running && pending && onChain && mode !== "guest") { ctx.fillStyle = "#6b6b6b"; ctx.font = "600 13px Archivo, sans-serif"; ctx.textAlign = "left"; ctx.fillText("Judging on X Layer…", 12, 22); }
+  ctx.restore();
+}
+function renderHud() {
+  $("hp1").style.width = (100 * P.hp / P.max) + "%";
+  $("hp2").style.width = (100 * Wd.hp / Wd.max) + "%";
+}
+
+// ---------- start / end ----------
+function overlay(html, wireUp) { const o = $("overlay"); o.innerHTML = html; o.hidden = !html; if (wireUp) wireUp(); }
+function start() {
+  matchNo++; reset(); overlay(""); running = true; $("arena").focus?.();
+  if (mode === "host") { send({ t: "start", m: matchNo }); snapT = 0; outbox = []; }
+}
+function end() {
+  if (!running) return;
+  running = false;
+  if (mode === "host") send({ t: "end", snap: snapshot(), hits: hitNo });
+  showEnd();
+}
+function showEnd() {
+  const me = mine(), them = me === P ? Wd : P;
+  const p = me.hp / me.max, w = them.hp / them.max;
+  const rival = duel() ? "Your rival" : "The Warden";
+  const verdict = me.hp <= 0 && them.hp <= 0 ? "Double KO" : me.hp <= 0 ? `${rival} wins` : them.hp <= 0 ? "You win" : p > w ? "You win" : w > p ? `${rival} wins` : "Draw";
+  const how = me.hp <= 0 || them.hp <= 0 ? "Knockout." : `Time. Health left: you ${Math.round(p * 100)}%, ${duel() ? "rival" : "Warden"} ${Math.round(w * 100)}%.`;
+  const t = Math.round(CONFIG.ROUND_SECONDS - timeLeft);
+  const lost = verdict.endsWith("wins");
+  overlay(`<div class="big${lost ? " p2w" : ""}">${verdict}</div>
+    <p>${how} ${hitNo} hits judged by the circuit in ${t}s.</p>
+    <div class="row"><button class="cta" id="again">${duel() ? "Rematch" : "Fight again"}</button><button class="cta ghost" id="share">Share</button></div>
+    ${duel() ? `<button class="link" id="leave">Leave duel</button>` : `<button class="link" id="menu">Back to menu</button>`}`);
+  if (window.Arena) Arena.award("WARDEN", verdict === "You win" ? "win" : lost ? "loss" : "draw", null, duel() ? `Online duel · ${verdict}` : "");
+  $("again").onclick = () => {
+    if (mode === "guest") { send({ t: "again" }); $("again").textContent = "Waiting for host…"; }
+    else start();
+  };
+  if ($("leave")) $("leave").onclick = leaveOnline;
+  if ($("menu")) $("menu").onclick = soloMenu;
+  $("share").onclick = async () => {
+    const vs = duel() ? " (online duel)" : "";
+    const txt = `WARDEN${vs}: ${verdict} in ${t}s. ${hitNo} hits, every one judged by a TapeOut circuit on X Layer${onChain ? ` (#${CONFIG.CIRCUIT_ID} @ ${CONFIG.CPU.slice(0, 8)}…)` : ""}\n${location.origin === "null" ? "" : location.origin + location.pathname}`;
+    try { await navigator.clipboard.writeText(txt); $("share").textContent = "Copied"; } catch { $("share").textContent = "Copy blocked"; }
+  };
+}
+
+function proofText() {
+  return (onChain
+    ? `Every hit calls eval() on X Layer (chain 196) as a free view call, and damage lands when the answer comes back.
+Processor: ${CONFIG.CPU}
+Circuit ID: ${CONFIG.CIRCUIT_ID}
+Explorer: https://www.oklink.com/xlayer/address/${CONFIG.CPU}`
+    : `Local mode: the same 18-gate circuit runs in this browser for every hit.
+Add your processor address and circuit ID to CONFIG to judge on X Layer.`) + `
+Input byte: bit0 = heavy, bits 1-2 = defender state (0 standing, 1 blocking, 2 dashing, 3 winding up), bit3 = defender faces the attacker
+Output byte: bits 0-1 = damage, bit2 = stagger
+The Warden's movement is a plain script. The circuit only judges hits, for both fighters.
+Online duels: the host's browser runs the fight and asks the circuit about every hit; the guest sends key presses and sees the same judged results.`;
+}
+
+$("smoke").onclick = async () => {
+  $("smokeOut").textContent = "Calling X Layer…";
+  try {
+    const p = await provider();
+    const c = new ethers.Contract(CONFIG.SMOKE.cpu, ABI, p);
+    const rows = [];
+    for (let x = 0; x < 4; x++) rows.push(`in=${x & 1}${x >> 1} → ${fromHex(await c.eval(CONFIG.SMOKE.id, toHex(new Uint8Array([x]))))[0] & 1}`);
+    $("smokeOut").textContent = `OK. Public circuit #${CONFIG.SMOKE.id} @ ${CONFIG.SMOKE.cpu}\n${rows.join("\n")}\n(XOR expected: 0,1,1,0)`;
+  } catch (e) { $("smokeOut").textContent = "Failed: " + e.message; }
+};
+
+function soloMenu() {
+  mode = "solo"; setNames(["You", "Warden"]);
+  overlay(`<div class="big">Beat the Warden</div>
+    <p>One room, 90 seconds. Every hit, his and yours, is judged by a circuit${onChain ? " on X Layer" : ""}. Watch for <b>!</b> above his head: that's your chance to counter.</p>
+    <div class="row"><button class="cta" id="go">Fight the Warden</button><button class="cta ghost" id="duel">Duel a friend online</button></div>`, () => {
+    $("go").onclick = start;
+    $("duel").onclick = onlineMenu;
+  });
+}
+
+// test hook: only with ?debug in the address
+if (new URLSearchParams(location.search).has("debug")) window.__wd = { get P() { return P; }, get Wd() { return Wd; }, get running() { return running; }, get mode() { return mode; }, setTime(t) { timeLeft = t; } };
+(async () => {
+  reset();
+  requestAnimationFrame(frame);
+  const modeEl = $("mode");
+  modeEl.innerHTML = onChain ? "Judge: <b>connecting…</b>" : "Judge: <b>local</b>";
+  $("proof").textContent = proofText();
+  if (onChain) {
+    try {
+      const prov = await provider();
+      contract = new ethers.Contract(CONFIG.CPU, ABI, prov);
+      const info = await contract.circuitInfo(CONFIG.CIRCUIT_ID);
+      if (Number(info.nIn) !== 4 || Number(info.nOut) !== 3) throw new Error(`circuit has ${info.nIn} in / ${info.nOut} out, expected 4/3`);
+      modeEl.className = "on";
+      modeEl.innerHTML = `Judge: <b>X Layer #${CONFIG.CIRCUIT_ID}</b><br>${info.gateCount} gates`;
+    } catch (e) {
+      modeEl.innerHTML = `Judge: <b>offline</b><br>${e.message}`; console.error(e);
+      overlay(`<div class="big">Judge offline</div><p>${e.message}. Check CONFIG, or clear CPU to play locally.</p>`);
+      return;
+    }
+  }
+  const room = new URLSearchParams(location.search).get("duel");
+  if (room && /^[A-Z]{4}$/i.test(room) && window.Peer) joinRoom(room.toUpperCase());
+  else soloMenu();
+})();
+</script>
+</body>
+</html>

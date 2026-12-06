@@ -1,0 +1,23 @@
+WARDEN hit judge: 4 inputs, 3 outputs, 18 two-input NAND gates, 0 latches
+Inputs : in0=h (1 = heavy attack), in1=s0, in2=s1 (defender state: 00 idle, 01 block, 10 dash, 11 winding up), in3=b (1 = defender faces the attacker)
+Outputs: out0=d0, out1=d1 (damage = d0 + 2*d1), out2=stg (1 = defender is staggered)
+A NAND with both inputs on the same wire is a NOT.
+
+ 1. ns1    = NAND(s1, s1)
+ 2. ns0    = NAND(s0, s0)
+ 3. windN  = NAND(s1, s0)
+ 4. t      = NAND(s0, b)
+ 5. idlN   = NAND(ns1, t)
+ 6. idl    = NAND(idlN, idlN)
+ 7. nt     = NAND(t, t)
+ 8. blkN   = NAND(ns1, nt)
+ 9. x1     = NAND(idl, h)
+10. d1     = NAND(windN, x1)
+11. bw     = NAND(blkN, windN)
+12. x2     = NAND(bw, h)
+13. nh     = NAND(h, h)
+14. x3     = NAND(idl, nh)
+15. d0     = NAND(x2, x3)
+16. dashN  = NAND(s1, ns0)
+17. x4     = NAND(h, dashN)
+18. stg    = NAND(windN, x4)
