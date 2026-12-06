@@ -1,60 +1,99 @@
 # Arena Seasons
 
-Three browser games where a TapeOut circuit on X Layer decides who wins. You don't need a wallet. Pick a username and play.
+**Three arcade games where nobody can rig the rules, because the rules are circuits taped out on X Layer.**
 
-**Play:** https://arena-seasons.vercel.app
+You don't need a wallet, an account or gas. Pick a name and you're playing within seconds. A TapeOut circuit decides every hit, block and guard sighting, and anyone can call that circuit and check it.
 
-| Game | What it is | Circuit on X Layer |
-|---|---|---|
-| CLASH | Blind duel. Both players pick a move in secret, then the circuit decides who gets hit. | #12 (72 NAND) |
-| WARDEN | Real-time arena brawler. The circuit referees every hit, block and counter. | #13 (50 NAND) |
-| One More Floor | Tower heist. Sneak past guards and climb. The circuit decides when a guard catches you. | #11 (32 NAND) |
+**▶ Play now: https://arena-seasons.vercel.app**
 
-All three circuits run on the Darwin processor **#466** at `0xe438c515597a446f305ce52d5aa240ca00db2143` on X Layer. That's 154 NAND gates in total.
+---
 
-## How TapeOut is used
+## Why this exists
 
-- Each game's rules are written as a NAND-gate netlist (see `circuits/`) and taped out as a circuit on X Layer.
-- When the game needs a ruling, it calls the processor's `eval()` with the circuit id and the encoded inputs. This is a read-only view call, so players pay no gas and don't need a wallet.
-- Each game checks on load that the circuit exists and has the right number of inputs and outputs (`circuitInfo`). If X Layer doesn't answer, the game keeps your moves and offers "Ask again". It doesn't make up a result.
-- With no processor set in `season.js`, the same netlist runs in the browser (local mode). That's for development only.
-- The circuit IDs and processor address are set in `season.js`. The Season page (`season.html`) shows them and links to them.
+In most onchain games, a server applies the rules and you have to trust it. Then you have to connect a wallet before you've had any fun. That's where most players leave.
 
-## Modes
+Arena Seasons does it the other way round:
 
-- **Single player:** play against a bot in CLASH and WARDEN, or do solo runs in One More Floor.
-- **Online multiplayer:** CLASH and WARDEN run peer to peer over PeerJS. CLASH uses commit-reveal: each player sends SHA-256(round, move, secret) before any move is revealed.
-- **Pass-and-play:** CLASH on a single phone.
-- **Leaderboard:** season XP across all three games (`api/leaderboard.js`, stored in Vercel Blob).
+- **The rules can't hide.** Each game's logic is a NAND-gate circuit taped out on X Layer, not code on a server. The circuits and their gate counts are public.
+- **No wallet to start.** Rulings are free `eval()` view calls. A player needs a browser and a name, nothing else.
+- **Fun comes first.** These are fast, readable arcade games on desktop and phone. The chain referees in the background.
 
-## Verify a ruling yourself
+## The games
 
-1. Open any game and play a round.
-2. The round log marks every ruling that came from the chain with `eval ✓`.
-3. The proof panel lists the processor, circuit ID, input and output bit layout, and an OKLink explorer link.
-4. Call `eval(circuitId, input)` on the processor yourself, and compare the answer with the netlist in `circuits/<game>.txt`.
+### ⚔️ CLASH: blind duel (circuit #12)
+Both players lock in a move in secret: Strike, Guard, Feint or Charge. Then the circuit decides who takes damage. Guard blocks a Strike and hits back. Feint breaks Guard for 2. Charge hits a Feint or a Charge for 2, but a Strike or a Guard stops it. Five hearts each, and every round is a read on your opponent.
+*Play the bot, pass the phone, or play online with a friend.*
 
-## Files
+### 🛡️ WARDEN: real-time sword duel (circuit #13)
+Light attacks, heavy wind-ups, blocks and dodges. The circuit judges every hit, yours and his. Catch someone mid wind-up for a counter worth 2 or 3 and a stagger. The Warden reads your heavy wind-up and may punish it.
+*Fight the Warden solo, or duel a friend online.*
+
+### 💎 One More Floor: tower heist (circuit #11)
+Grab the loot and know when to leave. Gold slows you down, diamonds glow and coin purses are loud. The guards' eyes are a circuit, so what you carry and whether you sneak decide if you're spotted. Push for one more floor, or bank what you have.
+*Free runs, plus a daily tower with the same layout for everyone.*
+
+## What a player gets
+
+- **A username instead of a wallet.** Choose the name other players see next to your XP. There's no sign-up.
+- **Single player** in all three games.
+- **Online multiplayer** in CLASH and WARDEN, played peer to peer from a room link. CLASH uses commit-reveal: each move goes out first as a SHA-256 fingerprint, so neither side can see the other's move before locking in.
+- **A season leaderboard.** XP from every game (10 XP for every minute played) feeds one shared board, with ranks and recent matches.
+- **Seasons.** Season 1, "Opening", is live. The Season page lists every circuit, its rules and its explorer link.
+- **An original soundtrack.** The menu and each game have their own track, with a music toggle.
+- **Desktop and mobile.** Keyboard controls with on-screen guides, and touch pads that don't zoom the page.
+- **Shareable results.** Post your run along with the circuit that ruled it.
+
+## TapeOut on X Layer
+
+| Game | Circuit | Size | What the circuit decides |
+|---|---|---|---|
+| One More Floor | #11 | 32 NAND | whether a guard spots you |
+| CLASH | #12 | 72 NAND | how much damage each player takes |
+| WARDEN | #13 | 50 NAND | the outcome of each hit, block, counter and stagger |
+
+All three run on **Darwin processor #466** at `0xe438c515597a446f305ce52d5aa240ca00db2143` on X Layer (chain 196). That's 154 NAND gates of game rules on chain.
+
+**How a ruling works**
+
+1. The game encodes the moment as a few input bits, for example P1's move and P2's move.
+2. It calls `eval(circuitId, input)` on the processor. This is a read-only view call, so there's no gas and no wallet.
+3. The output bits come back, and the game applies them: damage, a stagger, a guard spotting you.
+4. On load, each game calls `circuitInfo()` to confirm the circuit exists and has the expected number of inputs and outputs. If X Layer doesn't answer, the game keeps the moves and offers "Ask again". It never makes up a result.
+
+## Check it in 60 seconds (for judges)
+
+1. Open **https://arena-seasons.vercel.app** and pick a name. No wallet prompt appears.
+2. Open **CLASH** and play a round against the bot. The round log marks each on-chain ruling with `eval ✓`.
+3. Open the proof panel. It shows the processor, the circuit ID, the bit layout of the inputs and outputs, and an OKLink explorer link.
+4. Call `eval(12, input)` on the processor yourself and compare the answer with `circuits/clash.txt`.
+5. Go back to the hub. Your XP is on the season leaderboard.
+
+## Under the hood
 
 ```
-index.html     hub, username, leaderboard
-clash.html     CLASH
-warden.html    WARDEN
-floor.html     One More Floor
-season.html    season page with circuits and rules notes
+index.html     hub: username, XP, ranks, leaderboard, recent matches
+clash.html     CLASH: bot, pass the phone, online with commit-reveal
+warden.html    WARDEN: solo vs the Warden, online duel
+floor.html     One More Floor: free runs and daily seeded tower
+season.html    season page: circuits, rules notes, explorer links
+season.js      one config: processor address and circuit ids
 arena.js       shared: profile, XP, music, touch controls
-season.js      season config: processor address and circuit ids
-wide.css       shared layout
-api/           leaderboard and music endpoints (Vercel functions)
+wide.css       shared responsive layout
+api/           Vercel functions: leaderboard (Blob), music
 circuits/      NAND netlists for each game
 ```
 
-## Run locally
+It's plain HTML and JavaScript with no build step. ethers reads from X Layer, PeerJS handles multiplayer, and Vercel and Blob host the site and the leaderboard.
 
-```
-python3 -m http.server 8000
-```
+**Run locally:** run `python3 -m http.server 8000` and open http://localhost:8000. The games work on their own. The leaderboard and music need the Vercel functions.
 
-Then open http://localhost:8000. The games run fully offline in local mode. The leaderboard and music need the Vercel functions.
+## What's next
 
-Built solo by Defi Sensei ([@defisensei7](https://x.com/defisensei7)) for the OKX X Layer TapeOut Accelerate hackathon.
+- **New rules each season.** Each season ships new circuits, so the rules change and anyone can still check them.
+- **Opt-in wallets for ranked play.** Casual play stays wallet-free.
+- **On-chain commit-reveal duels.** A small X Layer contract checks the fingerprints and calls `eval()` itself.
+- **Sponsored seasons and a builder kit.** Other builders could plug their own TapeOut circuits into the hub.
+
+---
+
+Built solo by **Defi Sensei** ([@defisensei7](https://x.com/defisensei7)) for the OKX X Layer TapeOut Accelerate hackathon.
