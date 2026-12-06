@@ -384,6 +384,7 @@ function logHit(h) {
   const src = document.createElement("span");
   src.className = h.src === "chain" ? (h.match ? "ok" : "bad") : h.src === "error" ? "bad" : "n";
   src.textContent = h.src === "chain" ? (h.match ? "eval ✓ match" : "eval ≠ local") : h.src === "error" ? "RPC ✗" : h.src === "fallback" ? "local (X Layer down)" : "local";
+  if (mode === "guest") { if (h.src === "chain") { stats.chain++; if (h.match) stats.match++; } else if (h.src === "fallback") stats.fallback++; }   // the host asked; count what it relayed
   if (h.src === "chain") src.title = "X Layer's answer, checked against the netlist in your browser";
   if ($("proof")) $("proof").textContent = proofText();
   li.append(n, txt, src);
