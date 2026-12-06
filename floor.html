@@ -88,6 +88,7 @@
   .log li{display:grid;grid-template-columns:1fr auto;gap:8px;padding:6px 0;border-bottom:1px solid var(--rule);list-style:none}
   .log .ok{color:var(--cobalt);font-weight:600}
   .log .n{color:var(--grey)}
+  .log .bad{color:#c00;font-weight:600}
   .proof{margin-top:16px;border-top:2px solid var(--ink)}
   .proof summary{list-style:none;padding:10px 0;font-weight:600;display:flex;justify-content:space-between}
   .proof summary::-webkit-details-marker{display:none}
@@ -204,28 +205,35 @@ function localEval(x) {
   return v[NETLIST.outs[0]] | (v[NETLIST.outs[1]] << 1);
 }
 // The circuit is pure, so each of its 16 possible inputs is asked once and the answer is reused.
-const answers = new Map(), asking = new Map();
+const answers = new Map(), asking = new Map(), stats = { chain: 0, match: 0, fallback: 0 };
 function eyes(x) {
   if (answers.has(x)) return answers.get(x);
   if (!onChain) { const r = { byte: localEval(x), src: "local" }; answers.set(x, r); logAnswer(x, r); return r; }
   if (!asking.has(x)) {
-    asking.set(x, contract.eval(CONFIG.CIRCUIT_ID, toHex(new Uint8Array([x])))
-      .then(out => { const r = { byte: fromHex(out)[0], src: "chain" }; answers.set(x, r); logAnswer(x, r); })
-      .catch(e => { console.error(e); asking.delete(x); }));
+    asking.set(x, Promise.resolve().then(() => { if (!contract) throw new Error("not connected"); return contract.eval(CONFIG.CIRCUIT_ID, toHex(new Uint8Array([x]))); })
+      .then(out => { const byte = fromHex(out)[0], local = localEval(x), r = { byte, src: "chain", match: (byte & 3) === local };
+        stats.chain++; if (r.match) stats.match++; answers.set(x, r); logAnswer(x, r); })
+      .catch(e => {
+        // X Layer unreachable: the browser copy rules for now, and the chain is asked again in 15s.
+        console.warn("X Layer unreachable, using the browser copy of the circuit", e);
+        const r = { byte: localEval(x), src: "fallback" }; stats.fallback++;
+        answers.set(x, r); logAnswer(x, r);
+        setTimeout(() => { if (answers.get(x) === r) answers.delete(x); asking.delete(x); }, 15000);
+      }));
   }
   return null; // answer on its way; guards hold their judgement until X Layer replies
 }
 function logAnswer(x, r) {
   const li = document.createElement("li");
   const lvl = ["unseen", "suspicious", "spotted", "spotted"][r.byte & 3];
-  li.innerHTML = `<span>${x & 1 ? "in a cone" : "out of sight"}, ${x & 2 ? "within earshot" : "out of earshot"}, ${x & 4 ? "sneaking" : "walking"}, ${x & 8 ? "carrying diamonds" : "no diamonds"} = <b>${lvl}</b></span><span class="${r.src === "chain" ? "ok" : "n"}">${r.src === "chain" ? "eval ✓" : "local"}</span>`;
+  li.innerHTML = `<span>${x & 1 ? "in a cone" : "out of sight"}, ${x & 2 ? "within earshot" : "out of earshot"}, ${x & 4 ? "sneaking" : "walking"}, ${x & 8 ? "carrying diamonds" : "no diamonds"} = <b>${lvl}</b></span><span class="${r.src === "chain" ? (r.match ? "ok" : "bad") : "n"}" title="${r.src === "chain" ? "X Layer's answer, checked against the netlist in your browser" : ""}">${r.src === "chain" ? (r.match ? "eval ✓ match" : "eval ≠ local") : r.src === "fallback" ? "local (X Layer down)" : "local"}</span>`;
   $("log").prepend(li);
   $("proof").textContent = proofText() + `\n\nAnswers learned so far: ${answers.size} of 16. Latest: eval(${CONFIG.CIRCUIT_ID}, 0x${x.toString(16).padStart(2, "0")}) → 0x${r.byte.toString(16).padStart(2, "0")}`;
 }
 async function provider() {
   if (!ethers) throw new Error("Chain library could not load");
   for (const url of CONFIG.RPCS) {
-    try { const p = new ethers.JsonRpcProvider(url, 196, { staticNetwork: true }); await p.getBlockNumber(); return p; }
+    try { const p = new ethers.JsonRpcProvider(url, 196, { staticNetwork: true, batchMaxCount: 1 }); await p.getBlockNumber(); return p; }
     catch (e) { console.warn("RPC failed", url); }
   }
   throw new Error("No X Layer RPC reachable");
@@ -496,6 +504,8 @@ Explorer: https://www.oklink.com/xlayer/address/${CONFIG.CPU}`
 Add your processor address and circuit ID to season.js (floor) to judge on X Layer.`) + `
 Input byte: bit0 in a vision cone, bit1 within earshot, bit2 sneaking, bit3 carrying diamonds
 Output byte: bit0 suspicious, bit1 spotted
+Each answer is checked against the same netlist run in this browser.
+This session: ${stats.chain} chain answers, ${stats.match} match the netlist${stats.fallback ? `, ${stats.fallback} ruled by the browser copy while X Layer was unreachable` : ""}.
 Guards walk a plain patrol script. The circuit only decides what they notice.`;
 }
 
@@ -526,7 +536,14 @@ if (new URLSearchParams(location.search).has("debug")) window.__omf = { get run(
       const info = await contract.circuitInfo(CONFIG.CIRCUIT_ID);
       if (Number(info.nIn) !== 4 || Number(info.nOut) !== 2) throw new Error(`circuit has ${info.nIn} in / ${info.nOut} out, expected 4/2`);
       modeEl.className = "on"; modeEl.innerHTML = `Guards' eyes: <b>X Layer #${CONFIG.CIRCUIT_ID}</b>`;
-    } catch (e) { modeEl.innerHTML = `Guards' eyes: <b>offline</b><br>${e.message}`; console.error(e); overlay(`<div class="big">Eyes offline</div><p>${e.message}. Check season.js, or clear floor.cpu to play locally.</p>`); return; }
+    } catch (e) {
+      console.error(e);
+      if (/^circuit has/.test(e.message)) { modeEl.innerHTML = `Guards' eyes: <b>offline</b><br>${e.message}`; overlay(`<div class="big">Eyes offline</div><p>${e.message}. Check season.js, or clear floor.cpu to play locally.</p>`); return; }
+      // X Layer unreachable: play on with the browser copy of the circuit, and keep trying to reconnect.
+      modeEl.innerHTML = `Guards' eyes: <b>browser copy</b><br>X Layer unreachable, retrying`;
+      const MODE_OK = () => { modeEl.className = "on"; modeEl.innerHTML = `Guards' eyes: <b>X Layer #${CONFIG.CIRCUIT_ID}</b>`; };
+      const reconnect = () => setTimeout(async () => { try { const p = await provider(); contract = new ethers.Contract(CONFIG.CPU, ABI, p); MODE_OK(); } catch { reconnect(); } }, 20000); reconnect();
+    }
   }
   overlay(`<div class="big">Take the loot. Know when to leave.</div>
     <p>Gold weighs you down. Diamonds give you away. Coins make a racket. Getting caught costs it all.</p>

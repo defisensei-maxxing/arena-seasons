@@ -208,15 +208,28 @@ function localEval(x) {
   const o = NETLIST.outs.map(k => v[k]);
   return o[0] | (o[1] << 1) | (o[2] << 2);
 }
+// Every chain answer is checked against the same netlist run in this browser.
+// If X Layer can't be reached, the browser copy rules instead and is labelled as such.
+const stats = { chain: 0, match: 0, fallback: 0 };
 async function judge(x) {
-  if (!onChain) return { byte: localEval(x), src: "local" };
-  const out = await contract.eval(CONFIG.CIRCUIT_ID, toHex(new Uint8Array([x])));
-  return { byte: fromHex(out)[0], src: "chain" };
+  const local = localEval(x);
+  if (!onChain) return { byte: local, src: "local" };
+  try {
+    if (!contract) throw new Error("not connected");
+    const out = await contract.eval(CONFIG.CIRCUIT_ID, toHex(new Uint8Array([x])));
+    const byte = fromHex(out)[0], match = (byte & 7) === local;
+    stats.chain++; if (match) stats.match++;
+    return { byte, src: "chain", match };
+  } catch (e) {
+    console.warn("X Layer unreachable, using the browser copy of the circuit", e);
+    stats.fallback++;
+    return { byte: local, src: "fallback" };
+  }
 }
 async function provider() {
   if (!ethers) throw new Error("Chain library could not load");
   for (const url of CONFIG.RPCS) {
-    try { const p = new ethers.JsonRpcProvider(url, 196, { staticNetwork: true }); await p.getBlockNumber(); return p; }
+    try { const p = new ethers.JsonRpcProvider(url, 196, { staticNetwork: true, batchMaxCount: 1 }); await p.getBlockNumber(); return p; }
     catch (e) { console.warn("RPC failed", url); }
   }
   throw new Error("No X Layer RPC reachable");
@@ -330,7 +343,7 @@ function tryHit(att, def) {
     if (match !== matchNo) return;   // answer for a fight that already ended
     pending--;
     const dmg = r.byte & 3, stg = (r.byte >> 2) & 1;
-    const hit = { n, att: att === P ? 0 : 1, heavy: a.heavy, st, facing, dmg, stg, input, byte: r.byte, src: r.src };
+    const hit = { n, att: att === P ? 0 : 1, heavy: a.heavy, st, facing, dmg, stg, input, byte: r.byte, src: r.src, match: !!r.match };
     applyHit(att, def, dmg, stg, st, facing, a.heavy);
     logHit(hit);
     if (mode === "host") send({ t: "hit", ...hit });
@@ -369,8 +382,10 @@ function logHit(h) {
   const n = document.createElement("span"); n.className = "n"; n.textContent = h.n;
   const txt = document.createElement("span"); txt.textContent = `${whoTxt} ${h.heavy ? "heavy" : "light"} → ${tgtTxt} (${STATE_NAMES[h.st] || "?"}${h.facing ? "" : ", from behind"}) = ${res}`;
   const src = document.createElement("span");
-  src.className = h.src === "chain" ? "ok" : h.src === "error" ? "bad" : "n";
-  src.textContent = h.src === "chain" ? "eval ✓" : h.src === "error" ? "RPC ✗" : "local";
+  src.className = h.src === "chain" ? (h.match ? "ok" : "bad") : h.src === "error" ? "bad" : "n";
+  src.textContent = h.src === "chain" ? (h.match ? "eval ✓ match" : "eval ≠ local") : h.src === "error" ? "RPC ✗" : h.src === "fallback" ? "local (X Layer down)" : "local";
+  if (h.src === "chain") src.title = "X Layer's answer, checked against the netlist in your browser";
+  if ($("proof")) $("proof").textContent = proofText();
   li.append(n, txt, src);
   $("log").prepend(li);
   while ($("log").children.length > 60) $("log").lastChild.remove();
@@ -570,7 +585,7 @@ function onMsg(d) {
       if (num(d.m) === matchNo) { running = true; applySnapshot(d); }
     }
     else if (d.t === "hit") logHit({ n: num(d.n), att: d.att === 1 ? 1 : 0, heavy: !!d.heavy, st: Math.max(0, Math.min(3, num(d.st))), facing: !!d.facing,
-      dmg: d.dmg === null ? null : Math.max(0, Math.min(3, num(d.dmg))), stg: num(d.stg) ? 1 : 0, input: num(d.input) & 15, byte: d.byte === undefined ? undefined : num(d.byte) & 7, src: d.src === "chain" ? "chain" : d.src === "error" ? "error" : "local" });
+      dmg: d.dmg === null ? null : Math.max(0, Math.min(3, num(d.dmg))), stg: num(d.stg) ? 1 : 0, input: num(d.input) & 15, byte: d.byte === undefined ? undefined : num(d.byte) & 7, src: d.src === "chain" ? "chain" : d.src === "error" ? "error" : d.src === "fallback" ? "fallback" : "local", match: !!d.match });
     else if (d.t === "end") { applySnapshot(d.snap || {}); hitNo = num(d.hits); running = false; showEnd(); }
   }
 }
@@ -671,6 +686,8 @@ Explorer: https://www.oklink.com/xlayer/address/${CONFIG.CPU}`
 Add your processor address and circuit ID to CONFIG to judge on X Layer.`) + `
 Input byte: bit0 = heavy, bits 1-2 = defender state (0 standing, 1 blocking, 2 dashing, 3 winding up), bit3 = defender faces the attacker
 Output byte: bits 0-1 = damage, bit2 = stagger
+Each answer is checked against the same netlist run in this browser.
+This session: ${stats.chain} chain answers, ${stats.match} match the netlist${stats.fallback ? `, ${stats.fallback} ruled by the browser copy while X Layer was unreachable` : ""}.
 The Warden's movement is a plain script. The circuit only judges hits, for both fighters.
 Online duels: the host's browser runs the fight and asks the circuit about every hit; the guest sends key presses and sees the same judged results.`;
 }
@@ -713,9 +730,16 @@ if (new URLSearchParams(location.search).has("debug")) window.__wd = { get P() {
       modeEl.className = "on";
       modeEl.innerHTML = `Judge: <b>X Layer #${CONFIG.CIRCUIT_ID}</b><br>${info.gateCount} gates`;
     } catch (e) {
-      modeEl.innerHTML = `Judge: <b>offline</b><br>${e.message}`; console.error(e);
-      overlay(`<div class="big">Judge offline</div><p>${e.message}. Check CONFIG, or clear CPU to play locally.</p>`);
-      return;
+      console.error(e);
+      if (/^circuit has/.test(e.message)) {
+        modeEl.innerHTML = `Judge: <b>offline</b><br>${e.message}`;
+        overlay(`<div class="big">Judge offline</div><p>${e.message}. Check CONFIG, or clear CPU to play locally.</p>`);
+        return;
+      }
+      // X Layer unreachable: play on with the browser copy of the circuit, and keep trying to reconnect.
+      modeEl.innerHTML = `Judge: <b>browser copy</b><br>X Layer unreachable, retrying`;
+      const MODE_OK = () => { modeEl.className = "on"; modeEl.innerHTML = `Judge: <b>X Layer #${CONFIG.CIRCUIT_ID}</b>`; };
+      const reconnect = () => setTimeout(async () => { try { const p = await provider(); contract = new ethers.Contract(CONFIG.CPU, ABI, p); MODE_OK(); } catch { reconnect(); } }, 20000); reconnect();
     }
   }
   const room = new URLSearchParams(location.search).get("duel");

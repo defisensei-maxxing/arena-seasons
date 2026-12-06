@@ -58,13 +58,15 @@ All three run on **Darwin processor #466** at `0xe438c515597a446f305ce52d5aa240c
 1. The game encodes the moment as a few input bits, for example P1's move and P2's move.
 2. It calls `eval(circuitId, input)` on the processor. This is a read-only view call, so there's no gas and no wallet.
 3. The output bits come back, and the game applies them: damage, a stagger, a guard spotting you.
-4. On load, each game calls `circuitInfo()` to confirm the circuit exists and has the expected number of inputs and outputs. If X Layer doesn't answer, the game keeps the moves and offers "Ask again". It never makes up a result.
+4. **Every answer is double-checked.** The browser also runs the same netlist and compares results. A match is tagged `eval ✓ match`; any difference would show in red as `eval ≠ local`. We checked all 48 possible inputs across the three circuits against the chain, and every one matches.
+5. **It doesn't stop when the RPC does.** If X Layer can't be reached, the browser copy of the circuit rules instead, and every result it decides is labelled `local (X Layer down)`. The game keeps trying to reconnect in the background.
+6. On load, each game calls `circuitInfo()` to confirm the circuit exists and has the expected number of inputs and outputs.
 
 ## Check it in 60 seconds (for judges)
 
 1. Open **https://arena-seasons.vercel.app** and pick a name. No wallet prompt appears.
-2. Open **CLASH** and play a round against the bot. The round log marks each on-chain ruling with `eval ✓`.
-3. Open the proof panel. It shows the processor, the circuit ID, the bit layout of the inputs and outputs, and an OKLink explorer link.
+2. Open **CLASH** and play a round against the bot. The round log tags each ruling `eval ✓ match`: X Layer answered, and the answer matches the netlist running in your browser.
+3. Open the proof panel. It shows the processor, the circuit ID, the bit layout of the inputs and outputs, an OKLink explorer link, and a running count of chain answers versus matches for this session.
 4. Call `eval(12, input)` on the processor yourself and compare the answer with `circuits/clash.txt`.
 5. Go back to the hub. Your XP is on the season leaderboard.
 

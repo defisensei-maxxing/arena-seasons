@@ -109,6 +109,7 @@
   .log{padding:0}
   .log .n{color:var(--grey)}
   .log .ok{color:var(--cobalt);font-weight:600}
+  .log .bad{color:#c00;font-weight:600}
 
   /* referee panel */
   .proof{margin-top:22px;border-top:2px solid var(--ink)}
@@ -234,16 +235,31 @@ function localEval(a, b) {
   return o[0] | (o[1] << 1) | (o[2] << 2) | (o[3] << 3);
 }
 
+// Every chain answer is checked against the same netlist run in this browser.
+// If X Layer can't be reached, the browser copy rules instead and is labelled as such.
 async function referee(a, b) {
-  if (!onChain) return { byte: localEval(a, b), src: "local" };
-  const out = await contract.eval(CONFIG.CIRCUIT_ID, encode(a, b));
-  return { byte: fromHex(out)[0], src: "chain" };
+  const local = localEval(a, b);
+  if (!onChain) return { byte: local, src: "local" };
+  try {
+    if (!contract) throw new Error("not connected");
+    const out = await contract.eval(CONFIG.CIRCUIT_ID, encode(a, b));
+    const byte = fromHex(out)[0];
+    stats.chain++; if ((byte & 15) === local) stats.match++;
+    return { byte, src: "chain", match: (byte & 15) === local };
+  } catch (e) {
+    console.warn("X Layer unreachable, using the browser copy of the circuit", e);
+    stats.fallback++;
+    return { byte: local, src: "fallback" };
+  }
 }
+const stats = { chain: 0, match: 0, fallback: 0 };
+const tagClass = r => r.src === "chain" ? (r.match ? "ok" : "bad") : "n";
+const tagText = r => r.src === "chain" ? (r.match ? "eval ✓ match" : "eval ≠ local") : r.src === "fallback" ? "local (X Layer down)" : "local";
 
 async function provider() {
   if (!ethers) throw new Error("Chain library could not load");
   for (const url of CONFIG.RPCS) {
-    try { const p = new ethers.JsonRpcProvider(url, 196, { staticNetwork: true }); await p.getBlockNumber(); return p; }
+    try { const p = new ethers.JsonRpcProvider(url, 196, { staticNetwork: true, batchMaxCount: 1 }); await p.getBlockNumber(); return p; }
     catch (e) { console.warn("RPC failed", url); }
   }
   throw new Error("No X Layer RPC reachable");
@@ -497,18 +513,14 @@ async function onMsg(d) {
 async function resolve(a, b) {
   setStage("neutral", `<div class="who">…</div><div class="sub">${onChain ? "Asking the circuit on X Layer." : "Running the circuit locally."}</div>`);
   let r;
-  try { r = await referee(a, b); }
-  catch (e) {
-    console.error(e);
-    setStage("neutral", `<div class="who">…</div><div class="err">X Layer didn't answer. Your moves are kept.</div><button class="cta" id="retry">Ask again</button>`);
-    $("retry").onclick = () => resolve(a, b); return;
-  }
+  r = await referee(a, b);
+  $("proof").textContent = proofText();
   const [d1, d2] = decode(r.byte);
   hp[0] -= d1; hp[1] -= d2; round++;
   played.push({ a, b, d1, d2, src: r.src });
 
   const li = document.createElement("li");
-  li.innerHTML = `<span class="n">${round}</span><span>${MOVES[a].n} / ${MOVES[b].n} · −${d1} / −${d2}</span><span class="${r.src === "chain" ? "ok" : "n"}">${r.src === "chain" ? "eval ✓" : "local"}</span>`;
+  li.innerHTML = `<span class="n">${round}</span><span>${MOVES[a].n} / ${MOVES[b].n} · −${d1} / −${d2}</span><span class="${tagClass(r)}" title="${r.src === "chain" ? "X Layer's answer, checked against the netlist in your browser" : ""}">${tagText(r)}</span>`;
   $("log").prepend(li);
   $("proof").textContent = proofText() + `\n\nLast call: eval(${CONFIG.CIRCUIT_ID}, ${encode(a, b)}) → 0x${r.byte.toString(16).padStart(2, "0")}  (P1 −${d1}, P2 −${d2})`;
 
@@ -534,7 +546,7 @@ async function resolve(a, b) {
       <div><div class="num pop${d2 ? "" : " zero"}">−${d2}</div><small>to ${names[1]}</small></div>
     </div>
     ${over ? `<div class="verdict${winner === 2 ? " p2w" : ""}">${verdict}</div>${tbNote}` : ""}
-    <div class="src${r.src === "chain" ? " on" : ""}">Decided by <b>${r.src === "chain" ? `circuit #${CONFIG.CIRCUIT_ID} on X Layer` : "the same circuit, run locally"}</b></div>
+    <div class="src${r.src === "chain" ? " on" : ""}">Decided by <b>${r.src === "chain" ? `circuit #${CONFIG.CIRCUIT_ID} on X Layer` : r.src === "fallback" ? "the browser copy of the circuit (X Layer didn't answer)" : "the same circuit, run locally"}</b>${r.src === "chain" ? (r.match ? " · matches the netlist ✓" : " · differs from the netlist") : ""}</div>
     ${over
       ? `<div class="row" style="margin-top:18px"><button class="cta" id="again">Rematch</button><button class="cta ghost" id="share">Share</button></div>`
       : `<button class="cta" id="next" style="margin-top:18px">Next round</button>`}
@@ -566,7 +578,9 @@ Processor: ${CONFIG.CPU}
 Circuit ID: ${CONFIG.CIRCUIT_ID}
 Explorer: https://www.oklink.com/xlayer/address/${CONFIG.CPU}
 Input byte: bits 0-1 = P1 move, bits 2-3 = P2 move (Strike 0, Guard 1, Feint 2, Charge 3)
-Output byte: bits 0-1 = damage to P1, bits 2-3 = damage to P2`
+Output byte: bits 0-1 = damage to P1, bits 2-3 = damage to P2
+Each answer is checked against the same netlist run in this browser.
+This session: ${stats.chain} chain answers, ${stats.match} match the netlist${stats.fallback ? `, ${stats.fallback} ruled by the browser copy while X Layer was unreachable` : ""}.`
     : `Local mode: the same 28-gate circuit runs in this browser.
 Add your processor address and circuit ID to CONFIG to referee on X Layer.`;
   return base + `
@@ -599,7 +613,12 @@ $("smoke").onclick = async () => {
       modeEl.className = "on";
       modeEl.innerHTML = `Referee: <b>X Layer #${CONFIG.CIRCUIT_ID}</b><br>${info.gateCount} gates`;
     } catch (e) {
-      modeEl.innerHTML = `Referee: <b>offline</b><br>${e.message}`; console.error(e); return;
+      console.error(e);
+      if (/^circuit has/.test(e.message)) { modeEl.innerHTML = `Referee: <b>offline</b><br>${e.message}`; return; }
+      // X Layer unreachable: play on with the browser copy of the circuit, and keep trying to reconnect.
+      modeEl.innerHTML = `Referee: <b>browser copy</b><br>X Layer unreachable, retrying`;
+      const MODE_OK = () => { modeEl.className = "on"; modeEl.innerHTML = `Referee: <b>X Layer #${CONFIG.CIRCUIT_ID}</b>`; };
+      const reconnect = () => setTimeout(async () => { try { const p = await provider(); contract = new ethers.Contract(CONFIG.CPU, ABI, p); MODE_OK(); } catch { reconnect(); } }, 20000); reconnect();
     }
   }
   const room = new URLSearchParams(location.search).get("room");
